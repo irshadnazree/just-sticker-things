@@ -8,7 +8,14 @@ import { findPlacement, replacePlacement } from '../../shared/lib/placements.ts'
 import { art, onArtReady } from './art.ts'
 import { TURN_STEP, createLidGestures, spotAround } from './gestures.ts'
 import type { LidGestures } from './gestures.ts'
-import { handlePoint, paintBuried, paintPin, paintSelection, paintSpot } from './overlay.ts'
+import {
+  handlePoint,
+  paintBuried,
+  paintNumbers,
+  paintPin,
+  paintSelection,
+  paintSpot,
+} from './overlay.ts'
 import {
   buriedIds,
   findSpot,
@@ -74,9 +81,13 @@ function drawStage(canvas: HTMLCanvasElement) {
   for (const spot of emptySpots) {
     paintSpot(context, spot, spot.id === selectedId, projection)
   }
-  for (const placement of placements) {
-    if (placement.pinned) {
-      paintPin(context, placement, projection)
+  if (state.showNumbers && state.arranging === null) {
+    paintNumbers(context, placements, projection.scale)
+  } else {
+    for (const placement of placements) {
+      if (placement.pinned) {
+        paintPin(context, placement, projection)
+      }
     }
   }
   if (state.draft && state.arranging === null) {

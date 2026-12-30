@@ -4,6 +4,7 @@ import type { Point, SizeCm } from '../../shared/lib/geometry.ts'
 import type { EmptySpot, Placement } from '../../shared/lib/model.ts'
 import { withPlacement } from '../../shared/lib/paint-lid.ts'
 import type { Paint } from '../../shared/lib/paint-lid.ts'
+import type { Placements } from '../../shared/lib/placements.ts'
 import { toLid } from './view.ts'
 import type { Projection, Viewport } from './view.ts'
 
@@ -19,6 +20,10 @@ const PIN = '#e0301e'
 const PIN_EDGE = '#ffffff'
 const PIN_RADIUS_PX = 5
 const PIN_RADIUS_CM = 0.28
+const NUMBER_FILL = '#ffffff'
+const NUMBER_INK = '#16161a'
+const NUMBER_RADIUS_CM = 0.62
+const NUMBER_RADIUS_PX = 9
 const SPOT_FILL = 'rgb(255 255 255 / 0.14)'
 const SPOT_EDGE = 'rgb(255 255 255 / 0.85)'
 const SPOT_RADIUS_CM = 0.35
@@ -100,6 +105,27 @@ export function paintPin(paint: Paint, { xCm, yCm }: Placement, { scale }: Proje
   paint.arc(xCm, yCm, radius, 0, Math.PI * 2)
   paint.fill()
   paint.stroke()
+}
+
+/** Numbers the stickers in the order to stick them on. `scale` is in pixels per centimetre. */
+export function paintNumbers(paint: Paint, placements: Placements, scale: number) {
+  const radius = Math.max(NUMBER_RADIUS_CM, NUMBER_RADIUS_PX / scale)
+  paint.save()
+  paint.font = `700 ${radius * 1.15}px system-ui, sans-serif`
+  paint.textAlign = 'center'
+  paint.textBaseline = 'middle'
+  paint.strokeStyle = NUMBER_INK
+  paint.lineWidth = radius * 0.12
+  for (const [index, { xCm, yCm }] of placements.entries()) {
+    paint.fillStyle = NUMBER_FILL
+    paint.beginPath()
+    paint.arc(xCm, yCm, radius, 0, Math.PI * 2)
+    paint.fill()
+    paint.stroke()
+    paint.fillStyle = NUMBER_INK
+    paint.fillText(String(index + 1), xCm, yCm + radius * 0.06)
+  }
+  paint.restore()
 }
 
 export const spotCorner = ({ xCm, yCm, widthCm, heightCm }: EmptySpot): Point => ({

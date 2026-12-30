@@ -62,6 +62,8 @@ export interface PlannerState {
   selectedId: string | null
   /** Whether the next press on the lid starts an empty spot. */
   addingSpot: boolean
+  /** Whether the lid shows the order to stick the stickers on, instead of the pins. */
+  showNumbers: boolean
   /** What just happened, in one sentence. Empty when there is nothing to say. */
   note: string
   saveProblem: SaveProblem | null
@@ -108,6 +110,7 @@ export interface PlannerState {
   rearrange: () => Promise<void>
   undo: () => void
   redo: () => void
+  setShowNumbers: (show: boolean) => void
   setNote: (note: string) => void
   setSettingsOpen: (open: boolean) => void
   setView: (view: View) => void
@@ -375,6 +378,7 @@ export function createPlannerStore({
       bumped: [],
       selectedId: null,
       addingSpot: false,
+      showNumbers: false,
       note: '',
       saveProblem: null,
       settingsOpen: false,
@@ -708,6 +712,10 @@ export function createPlannerStore({
 
       undo: () => step(undo, 'Undone.'),
       redo: () => step(redo, 'Redone.'),
+      setShowNumbers(showNumbers) {
+        set({ showNumbers })
+      },
+
       setNote: (note) => set({ note }),
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       setView: (view) => set({ view }),

@@ -10,7 +10,7 @@ import {
   NOTHING_ON_LID,
 } from '../../../shared/lib/model.ts'
 import type { PlannerData, Sticker } from '../../../shared/lib/model.ts'
-import { findPlacement } from '../../../shared/lib/placements.ts'
+import { findPlacement, stickNumber } from '../../../shared/lib/placements.ts'
 import { NewerDataError } from '../../../shared/lib/schema.ts'
 import { rectangleSilhouette } from '../../../shared/lib/sticker-art.ts'
 import type { PlannerStorage } from '../../../shared/lib/storage.ts'
@@ -321,6 +321,24 @@ describe('empty spots', () => {
     expect(store.getState().history.present.emptySpots).toEqual([
       { ...spot, xCm: LID.widthCm - MIN_SPOT_CM, widthCm: MIN_SPOT_CM },
     ])
+  })
+})
+
+describe('stick order', () => {
+  it('follows the layers, bottom first', () => {
+    const numbers = () =>
+      ['s0', 's1', 's2', 's3'].map((id) =>
+        stickNumber(store.getState().history.present.placements, id),
+      )
+    store.getState().addStickers(many(4))
+    store.getState().putOnLid('s0', { x: 5, y: 5 })
+    store.getState().putOnLid('s1', { x: 15, y: 5 })
+    store.getState().putOnLid('s2', { x: 25, y: 5 })
+    expect(numbers()).toEqual([1, 2, 3, null])
+    store.getState().bringToFront('s0')
+    expect(numbers()).toEqual([3, 1, 2, null])
+    store.getState().sendToBack('s2')
+    expect(numbers()).toEqual([3, 2, 1, null])
   })
 })
 

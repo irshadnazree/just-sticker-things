@@ -6,6 +6,7 @@ import { formatCm } from '../../shared/lib/format-cm.ts'
 import { LID, MAX_ON_LID, createId } from '../../shared/lib/model.ts'
 import type { Group } from '../../shared/lib/model.ts'
 import { GroupDialog } from './group-dialog.tsx'
+import { savePicture } from './save-picture.ts'
 import { usePlanner } from './store.ts'
 
 const SHORTCUTS: ReadonlyArray<{ keys: ReadonlyArray<string>; does: string }> = [
@@ -149,6 +150,44 @@ function GroupSection() {
   )
 }
 
+function StickSection() {
+  const showNumbers = usePlanner((state) => state.showNumbers)
+  const canSave = usePlanner(
+    (state) => state.history.present.placements.length > 0 && state.arranging === null,
+  )
+  const [saving, setSaving] = useState(false)
+  const { setShowNumbers, setNote } = usePlanner.getState()
+  const save = async () => {
+    const { history, stickers } = usePlanner.getState()
+    setSaving(true)
+    try {
+      await savePicture({
+        placements: history.present.placements,
+        stickers,
+        withNumbers: showNumbers,
+      })
+      setNote('Picture saved to your downloads.')
+    } catch {
+      setNote("The picture couldn't be saved. Try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Section title="Stick them on">
+      <Switch
+        label="Show the order to stick them on"
+        description="Start with 1. Higher numbers go over lower ones."
+        checked={showNumbers}
+        onCheckedChange={setShowNumbers}
+      />
+      <Button disabled={!canSave || saving} onClick={() => void save()}>
+        Save as a picture
+      </Button>
+    </Section>
+  )
+}
+
 export function SettingsPanel() {
   const phase = usePlanner((state) => state.phase)
   const isEmpty = usePlanner(
@@ -174,6 +213,7 @@ export function SettingsPanel() {
           Take all off
         </Button>
       </Section>
+      <StickSection />
       <div className="for-pointer">
         <Section title="Keys for the selected sticker">
           <dl className="shortcuts">

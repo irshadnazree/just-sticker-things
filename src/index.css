@@ -408,7 +408,7 @@ p {
 }
 @media (max-width: 720px) {
   .selected {
-    min-height: 228px;
+    min-height: 230px;
   }
   .selected-actions > * {
     flex: 0 1 auto;

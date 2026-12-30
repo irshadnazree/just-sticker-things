@@ -1,10 +1,20 @@
 import { Button, Select, Slider } from '@irshadnazree/just-things-ui'
 
 import { formatCm } from '../../shared/lib/format-cm.ts'
-import { findPlacement, replacePlacement } from '../../shared/lib/placements.ts'
+import { findPlacement, replacePlacement, stickNumber } from '../../shared/lib/placements.ts'
 import { TURN_STEP } from './gestures.ts'
 import { SpotControls } from './selected-spot.tsx'
 import { findSpot, shownArrangement, shownPlacements, usePlanner } from './store.ts'
+
+const ORDINAL_RULES = new Intl.PluralRules('en', { type: 'ordinal' })
+const ORDINAL_ENDINGS = new Map<Intl.LDMLPluralRule, string>([
+  ['one', 'st'],
+  ['two', 'nd'],
+  ['few', 'rd'],
+])
+
+const ordinal = (count: number) =>
+  `${count}${ORDINAL_ENDINGS.get(ORDINAL_RULES.select(count)) ?? 'th'}`
 
 /**
  * Controls for one sticker or empty spot on the lid. The picker also makes all of them reachable by
@@ -37,7 +47,7 @@ export function SelectedSticker({ onEdit }: { onEdit: (id: string) => void }) {
       return `Starts ${formatCm(spot.xCm)} cm from the left and ${formatCm(spot.yCm)} cm from the top. Drag to move it, or drag its corner to resize it.`
     }
     if (sticker && placement) {
-      return `${formatCm(sticker.widthCm)} × ${formatCm(sticker.heightCm)} cm. Its centre is ${formatCm(placement.xCm)} cm from the left and ${formatCm(placement.yCm)} cm from the top.`
+      return `Goes on ${ordinal(stickNumber(onLid, sticker.id) ?? onLid.length + 1)}. ${formatCm(sticker.widthCm)} × ${formatCm(sticker.heightCm)} cm, centred ${formatCm(placement.xCm)} cm from the left and ${formatCm(placement.yCm)} cm from the top.`
     }
     return 'Select a sticker to turn it, change its layer or see where to stick it.'
   }

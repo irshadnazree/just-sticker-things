@@ -6,6 +6,12 @@ export function findPlacement(placements: Placements, stickerId: string): Placem
   return placements.find((placement) => placement.stickerId === stickerId)
 }
 
+/** When to stick a sticker on, counting from 1. The bottom one goes first. `null` when it isn't on the lid. */
+export function stickNumber(placements: Placements, stickerId: string): number | null {
+  const index = placements.findIndex((placement) => placement.stickerId === stickerId)
+  return index < 0 ? null : index + 1
+}
+
 export function withoutSticker(placements: Placements, stickerId: string): Placements {
   return placements.some((placement) => placement.stickerId === stickerId)
     ? placements.filter((placement) => placement.stickerId !== stickerId)
