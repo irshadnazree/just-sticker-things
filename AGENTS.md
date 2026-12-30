@@ -1,6 +1,6 @@
 # just-sticker-things
 
-A sticker app. Scope and features are not decided yet; record them here when they are.
+Plan where stickers go on a laptop lid before sticking them. Local first. Scope and slices are in `docs/plans/sticker-planner.md`; terms are in `GLOSSARY.md`.
 
 ## Architecture
 
