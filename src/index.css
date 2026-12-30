@@ -1,0 +1,19 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--jt-base);
+  color: var(--jt-ink);
+  font-family: var(--jt-font-sans);
+  font-size: var(--jt-text-base);
+  line-height: var(--jt-leading);
+}
+
+main {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
