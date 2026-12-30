@@ -16,14 +16,7 @@ import {
   paintSelection,
   paintSpot,
 } from './overlay.ts'
-import {
-  buriedIds,
-  findSpot,
-  shownArrangement,
-  shownPlacements,
-  usePlanner,
-  withSpot,
-} from './store.ts'
+import { buriedIds, findSpot, shownArrangement, usePlanner, withSpot } from './store.ts'
 import { WHOLE_LID, panBy, project, stepZoom, zoomAt } from './view.ts'
 
 const NUDGE_CM = 0.2
@@ -126,22 +119,8 @@ export function LidStage({ onGestures }: { onGestures: (gestures: LidGestures | 
         drawStage(canvas)
       })
     }
-    const keepArt = () => {
-      const state = usePlanner.getState()
-      const placed = new Set(shownPlacements(state).map(({ stickerId }) => stickerId))
-      art.keep(state.stickers.filter(({ id }) => placed.has(id)))
-    }
-    keepArt()
     const stopWatchingArt = onArtReady(requestDraw)
-    const stopWatchingStore = usePlanner.subscribe((state, previous) => {
-      if (
-        state.stickers !== previous.stickers ||
-        shownPlacements(state) !== shownPlacements(previous)
-      ) {
-        keepArt()
-      }
-      requestDraw()
-    })
+    const stopWatchingStore = usePlanner.subscribe(requestDraw)
     const observer = new ResizeObserver(() => {
       const { setViewport } = usePlanner.getState()
       setViewport({ width: canvas.clientWidth, height: canvas.clientHeight })

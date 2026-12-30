@@ -62,6 +62,8 @@ export interface PlannerState {
   selectedId: string | null
   /** Whether the next press on the lid starts an empty spot. */
   addingSpot: boolean
+  /** Whether the laptop is shown in 3D instead of the flat lid. */
+  in3d: boolean
   /** Whether the lid shows the order to stick the stickers on, instead of the pins. */
   showNumbers: boolean
   /** What just happened, in one sentence. Empty when there is nothing to say. */
@@ -110,6 +112,7 @@ export interface PlannerState {
   rearrange: () => Promise<void>
   undo: () => void
   redo: () => void
+  setIn3d: (in3d: boolean) => void
   setShowNumbers: (show: boolean) => void
   setNote: (note: string) => void
   setSettingsOpen: (open: boolean) => void
@@ -378,6 +381,7 @@ export function createPlannerStore({
       bumped: [],
       selectedId: null,
       addingSpot: false,
+      in3d: false,
       showNumbers: false,
       note: '',
       saveProblem: null,
@@ -712,6 +716,10 @@ export function createPlannerStore({
 
       undo: () => step(undo, 'Undone.'),
       redo: () => step(redo, 'Redone.'),
+      setIn3d(in3d) {
+        set({ in3d, addingSpot: false })
+      },
+
       setShowNumbers(showNumbers) {
         set({ showNumbers })
       },

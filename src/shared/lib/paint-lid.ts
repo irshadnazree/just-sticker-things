@@ -1,5 +1,5 @@
 import { toRadians } from './geometry.ts'
-import type { Lid, Placement, Sticker } from './model.ts'
+import type { Lid, Placement, Rect, Sticker } from './model.ts'
 import type { StickerArt } from './sticker-art.ts'
 
 export type Paint = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
@@ -13,7 +13,7 @@ const LOGO_TEXT = 'rgb(255 255 255 / 0.5)'
 
 /** Draws the empty lid. The context must already be scaled to centimetres, with the lid's corner at 0, 0. */
 export function paintLid(paint: Paint, lid: Lid) {
-  const { widthCm, heightCm, cornerRadiusCm, logo } = lid
+  const { widthCm, heightCm, cornerRadiusCm } = lid
   const metal = paint.createLinearGradient(0, 0, widthCm * 0.4, heightCm)
   metal.addColorStop(0, LID_TOP)
   metal.addColorStop(1, LID_BOTTOM)
@@ -26,9 +26,14 @@ export function paintLid(paint: Paint, lid: Lid) {
   paint.beginPath()
   paint.roundRect(0.025, 0.025, widthCm - 0.05, heightCm - 0.05, cornerRadiusCm - 0.025)
   paint.stroke()
+  paintLogo(paint, lid.logo)
+}
 
+/** Marks where the laptop's logo is. */
+export function paintLogo(paint: Paint, logo: Rect) {
   paint.fillStyle = LOGO_FILL
   paint.strokeStyle = LOGO_EDGE
+  paint.lineWidth = 0.05
   paint.beginPath()
   paint.roundRect(logo.xCm, logo.yCm, logo.widthCm, logo.heightCm, 0.6)
   paint.fill()

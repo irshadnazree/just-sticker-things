@@ -190,6 +190,7 @@ function StickSection() {
 
 export function SettingsPanel() {
   const phase = usePlanner((state) => state.phase)
+  const in3d = usePlanner((state) => state.in3d)
   const isEmpty = usePlanner(
     (state) => state.history.present.placements.length === 0 || state.arranging !== null,
   )
@@ -214,22 +215,24 @@ export function SettingsPanel() {
         </Button>
       </Section>
       <StickSection />
-      <div className="for-pointer">
-        <Section title="Keys for the selected sticker">
-          <dl className="shortcuts">
-            {SHORTCUTS.map(({ keys, does }) => (
-              <div key={does} className="shortcut">
-                <dt>{does}</dt>
-                <dd>
-                  {keys.map((key) => (
-                    <Kbd key={key}>{key}</Kbd>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Section>
-      </div>
+      {!in3d && (
+        <div className="for-pointer">
+          <Section title="Keys for the selected sticker">
+            <dl className="shortcuts">
+              {SHORTCUTS.map(({ keys, does }) => (
+                <div key={does} className="shortcut">
+                  <dt>{does}</dt>
+                  <dd>
+                    {keys.map((key) => (
+                      <Kbd key={key}>{key}</Kbd>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+        </div>
+      )}
     </>
   )
 }

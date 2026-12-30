@@ -17,7 +17,8 @@ export function StageToolbar() {
   const viewport = usePlanner((state) => state.viewport)
   const addingSpot = usePlanner((state) => state.addingSpot)
   const isArranging = usePlanner((state) => state.arranging !== null)
-  const { undo, redo, setView, setAddingSpot } = usePlanner.getState()
+  const in3d = usePlanner((state) => state.in3d)
+  const { undo, redo, setView, setAddingSpot, setIn3d } = usePlanner.getState()
 
   return (
     <div className="stage-toolbar" role="toolbar" aria-label="Lid">
@@ -43,50 +44,66 @@ export function StageToolbar() {
         <ArrowUUpRightIcon />
         <span className="toolbar-word">Redo</span>
       </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={isArranging}
-        title="Keep a part of the lid free of stickers"
-        onClick={() => setAddingSpot(!addingSpot)}
-      >
-        <RectangleIcon />
-        {addingSpot ? 'Cancel' : 'Empty spot'}
-      </Button>
+      {!in3d && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={isArranging}
+          title="Keep a part of the lid free of stickers"
+          onClick={() => setAddingSpot(!addingSpot)}
+        >
+          <RectangleIcon />
+          {addingSpot ? 'Cancel' : 'Empty spot'}
+        </Button>
+      )}
       <span className="spacer" />
-      <Button
-        iconOnly
-        size="sm"
-        variant="ghost"
-        aria-label="Zoom out"
-        title="Zoom out (−)"
-        disabled={view.zoom <= MIN_ZOOM}
-        onClick={() => setView(stepZoom(view, viewport, -1))}
-      >
-        <MinusIcon />
-      </Button>
-      <output className="zoom-level jt-num" aria-label="Zoom level">
-        {Math.round(view.zoom * 100)}%
-      </output>
-      <Button
-        iconOnly
-        size="sm"
-        variant="ghost"
-        aria-label="Zoom in"
-        title="Zoom in (+)"
-        disabled={view.zoom >= MAX_ZOOM}
-        onClick={() => setView(stepZoom(view, viewport, 1))}
-      >
-        <PlusIcon />
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        title="Show the whole lid (0)"
-        disabled={view.zoom === MIN_ZOOM}
-        onClick={() => setView(WHOLE_LID)}
-      >
-        Fit
+      {!in3d && (
+        <>
+          <Button
+            iconOnly
+            size="sm"
+            variant="ghost"
+            aria-label="Zoom out"
+            title="Zoom out (−)"
+            disabled={view.zoom <= MIN_ZOOM}
+            onClick={() => setView(stepZoom(view, viewport, -1))}
+          >
+            <MinusIcon />
+          </Button>
+          <output className="zoom-level jt-num" aria-label="Zoom level">
+            {Math.round(view.zoom * 100)}%
+          </output>
+          <Button
+            iconOnly
+            size="sm"
+            variant="ghost"
+            aria-label="Zoom in"
+            title="Zoom in (+)"
+            disabled={view.zoom >= MAX_ZOOM}
+            onClick={() => setView(stepZoom(view, viewport, 1))}
+          >
+            <PlusIcon />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="toolbar-fit"
+            title="Show the whole lid (0)"
+            disabled={view.zoom === MIN_ZOOM}
+            onClick={() => setView(WHOLE_LID)}
+          >
+            Fit
+          </Button>
+        </>
+      )}
+      <Button size="sm" onClick={() => setIn3d(!in3d)}>
+        {in3d ? (
+          'Show flat'
+        ) : (
+          <>
+            <span className="toolbar-word">Show in </span>3D
+          </>
+        )}
       </Button>
     </div>
   )

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { SettingsDock } from '../../shared/components/settings-dock.tsx'
+import { art } from './art.ts'
 import type { LidGestures } from './gestures.ts'
 import { LidStage } from './lid-stage.tsx'
 import { SelectedSticker } from './selected-sticker.tsx'
@@ -10,7 +11,8 @@ import { SettingsPanel } from './settings-panel.tsx'
 import { StageToolbar } from './stage-toolbar.tsx'
 import { StatusBar } from './status-bar.tsx'
 import { DeleteStickerDialog, EditStickerDialog } from './sticker-dialogs.tsx'
-import { usePlanner } from './store.ts'
+import { shownPlacements, usePlanner } from './store.ts'
+import type { PlannerState } from './store.ts'
 import { Tray } from './tray.tsx'
 
 interface PlannerPageProps {
@@ -18,6 +20,26 @@ interface PlannerPageProps {
   addButton: ReactNode
   /** Fills the work area until there are stickers. */
   emptyState: ReactNode
+  /** Takes the place of the flat lid while the person looks in 3D. */
+  view3d: ReactNode
+}
+
+function useArtOnLid() {
+  useEffect(() => {
+    const keepArt = (state: PlannerState) => {
+      const placed = new Set(shownPlacements(state).map(({ stickerId }) => stickerId))
+      art.keep(state.stickers.filter(({ id }) => placed.has(id)))
+    }
+    keepArt(usePlanner.getState())
+    return usePlanner.subscribe((state, previous) => {
+      if (
+        state.stickers !== previous.stickers ||
+        shownPlacements(state) !== shownPlacements(previous)
+      ) {
+        keepArt(state)
+      }
+    })
+  }, [])
 }
 
 function useUndoKeys() {
@@ -41,14 +63,16 @@ function useUndoKeys() {
   }, [])
 }
 
-export function PlannerPage({ addButton, emptyState }: PlannerPageProps) {
+export function PlannerPage({ addButton, emptyState, view3d }: PlannerPageProps) {
   const phase = usePlanner((state) => state.phase)
   const stickers = usePlanner((state) => state.stickers)
   const settingsOpen = usePlanner((state) => state.settingsOpen)
   const [gestures, setGestures] = useState<LidGestures | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const in3d = usePlanner((state) => state.in3d)
   useUndoKeys()
+  useArtOnLid()
 
   useEffect(() => {
     void usePlanner.getState().load()
@@ -70,8 +94,14 @@ export function PlannerPage({ addButton, emptyState }: PlannerPageProps) {
     return (
       <Surface padding="none" className="workspace">
         <StageToolbar />
-        <LidStage onGestures={setGestures} />
-        <SelectedSticker onEdit={setEditing} />
+        {in3d ? (
+          view3d
+        ) : (
+          <>
+            <LidStage onGestures={setGestures} />
+            <SelectedSticker onEdit={setEditing} />
+          </>
+        )}
         <Tray
           addButton={addButton}
           gestures={gestures}

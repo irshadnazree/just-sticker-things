@@ -16,6 +16,8 @@ Dependencies go one way: `features` may import `engine` and `shared`, `engine` m
 - Installing the kit needs `NODE_AUTH_TOKEN` with `read:packages`.
 - `404.html` and `index.html` share `src/main.tsx`, which picks the view from the path.
 - Stickers and the layout live in IndexedDB, read and checked in `src/shared/lib/schema.ts`. Data from a newer `SCHEMA_VERSION` opens as an error and is never written over.
+- `three` is only imported from `src/features/view-3d/scene.ts` and what it imports, and that file is loaded with `import()`. Keep it out of the main bundle.
+- The logo on the lid is a plain marker, not Apple's artwork.
 - Unit tests run in Vitest without a browser (`bun run test`). Canvas and pointer behaviour is checked in a real browser.
 
 ## Deploy
