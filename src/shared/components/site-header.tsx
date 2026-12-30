@@ -1,5 +1,13 @@
 import { AppHeader, ThemeToggle } from '@irshadnazree/just-things-ui'
 
 export function SiteHeader() {
-  return <AppHeader app="sticker" homeHref="/" actions={<ThemeToggle />} />
+  return (
+    <AppHeader
+      className="topbar"
+      app="sticker"
+      homeHref="/"
+      badge="Stays in this browser"
+      actions={<ThemeToggle />}
+    />
+  )
 }
