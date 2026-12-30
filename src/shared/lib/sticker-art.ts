@@ -1,6 +1,6 @@
 import { createSurface } from './canvas.ts'
 import { toStickerSpace } from './geometry.ts'
-import type { Point } from './geometry.ts'
+import type { Point, SizeCm } from './geometry.ts'
 import type { Placement, Sticker } from './model.ts'
 
 const CELLS_PER_CM = 10
@@ -21,14 +21,22 @@ export interface StickerArt {
   /** The cutout with a soft shadow, `marginCm` wider than the sticker on every side. */
   readonly sprite: OffscreenCanvas
   readonly marginCm: number
-  readonly silhouette: Silhouette
 }
 
-function traceSilhouette(image: CanvasImageSource, sticker: Sticker): Silhouette {
+/** Treats a sticker as a full rectangle, for when its picture hasn't been read or can't be. */
+export function rectangleSilhouette({ widthCm, heightCm }: SizeCm): Silhouette {
+  const width = Math.max(1, Math.round(widthCm * CELLS_PER_CM))
+  const height = Math.max(1, Math.round(heightCm * CELLS_PER_CM))
+  return { width, height, solid: new Uint8Array(width * height).fill(1) }
+}
+
+export async function traceSilhouette(sticker: Sticker): Promise<Silhouette> {
+  const image = await createImageBitmap(sticker.cutout)
   const width = Math.max(1, Math.round(sticker.widthCm * CELLS_PER_CM))
   const height = Math.max(1, Math.round(sticker.heightCm * CELLS_PER_CM))
   const { context } = createSurface(width, height)
   context.drawImage(image, 0, 0, width, height)
+  image.close()
   const { data } = context.getImageData(0, 0, width, height)
   const solid = new Uint8Array(width * height)
   for (let cell = 0; cell < solid.length; cell++) {
@@ -61,7 +69,6 @@ export async function renderArt(sticker: Sticker): Promise<StickerArt> {
     return {
       sprite: drawSprite(image, sticker),
       marginCm: SHADOW_CM * 2,
-      silhouette: traceSilhouette(image, sticker),
     }
   } finally {
     image.close()

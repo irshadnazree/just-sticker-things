@@ -8,8 +8,8 @@ import { findPlacement, replacePlacement } from '../../shared/lib/placements.ts'
 import { art, onArtReady } from './art.ts'
 import { TURN_STEP, createLidGestures } from './gestures.ts'
 import type { LidGestures } from './gestures.ts'
-import { handlePoint, paintSelection } from './overlay.ts'
-import { shownPlacements, usePlanner } from './store.ts'
+import { handlePoint, paintBuried, paintSelection } from './overlay.ts'
+import { buriedIds, shownPlacements, usePlanner } from './store.ts'
 import { WHOLE_LID, panBy, project, stepZoom, zoomAt } from './view.ts'
 
 const NUDGE_CM = 0.2
@@ -62,6 +62,15 @@ function drawStage(canvas: HTMLCanvasElement) {
     const picture = sticker && art.get(sticker)
     if (picture) {
       paintSticker(context, placement, sticker, picture)
+    }
+  }
+  if (state.draft && state.arranging === null) {
+    for (const id of buriedIds(state)) {
+      const placement = findPlacement(placements, id)
+      const sticker = byId.get(id)
+      if (placement && sticker) {
+        paintBuried(context, placement, sticker, projection)
+      }
     }
   }
   const selected = selectedId ? findPlacement(placements, selectedId) : undefined
@@ -192,7 +201,7 @@ export function LidStage({ onGestures }: { onGestures: (gestures: LidGestures | 
     }
     const placements = shownPlacements(state)
     const placement = selectedId ? findPlacement(placements, selectedId) : undefined
-    if (!placement || gesturesRef.current?.isActive()) {
+    if (!placement || state.arranging !== null || gesturesRef.current?.isActive()) {
       return
     }
     const nudge = NUDGES.get(event.key)
@@ -217,7 +226,10 @@ export function LidStage({ onGestures }: { onGestures: (gestures: LidGestures | 
 
   const finishKeys = useCallback(() => {
     if (!gesturesRef.current?.isActive()) {
-      usePlanner.getState().commitDraft()
+      const { selectedId, commitDraft } = usePlanner.getState()
+      if (selectedId) {
+        commitDraft(selectedId)
+      }
     }
   }, [])
 

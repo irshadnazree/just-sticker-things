@@ -200,6 +200,25 @@ p {
   margin: 0;
 }
 
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jt-space-2);
+}
+
+.run-actions {
+  display: flex;
+  gap: var(--jt-space-2);
+}
+.arrange {
+  flex: 1;
+}
+.arrange-progress[data-idle] {
+  visibility: hidden;
+}
+
 .run-bar {
   display: flex;
   flex-direction: column;
@@ -405,6 +424,9 @@ p {
   position: absolute;
   top: 2px;
   right: 2px;
+}
+.tile-menu:not(:hover) {
+  background: color-mix(in srgb, var(--jt-paper) 80%, transparent);
 }
 @media (hover: hover) {
   .tile-add:hover {

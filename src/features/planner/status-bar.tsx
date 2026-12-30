@@ -1,4 +1,4 @@
-import { Button, Glass } from '@irshadnazree/just-things-ui'
+import { Button, Glass, Progress } from '@irshadnazree/just-things-ui'
 
 import { usePlanner } from './store.ts'
 import type { SaveProblem } from './store.ts'
@@ -22,6 +22,8 @@ export function StatusBar() {
   const note = usePlanner((state) => state.note)
   const saveProblem = usePlanner((state) => state.saveProblem)
   const summary = useSummary()
+  const arranging = usePlanner((state) => state.arranging)
+  const hasStickers = usePlanner((state) => state.stickers.length > 0)
   return (
     <Glass level="chrome" className="run-bar">
       {saveProblem && (
@@ -31,10 +33,26 @@ export function StatusBar() {
       )}
       <div className="status-row">
         <p className="status-text jt-muted" role="status">
-          {note || summary}
+          {arranging === null ? note || summary : 'Arranging…'}
         </p>
+      </div>
+      <Progress
+        className="arrange-progress"
+        data-idle={arranging === null || undefined}
+        aria-label="Arranging"
+        aria-hidden={arranging === null}
+        value={(arranging ?? 0) * 100}
+      />
+      <div className="run-actions">
         <Button
-          size="sm"
+          variant="primary"
+          className="arrange"
+          disabled={!hasStickers || arranging !== null}
+          onClick={() => void usePlanner.getState().arrangeAll()}
+        >
+          Auto-arrange
+        </Button>
+        <Button
           className="open-settings"
           onClick={() => usePlanner.getState().setSettingsOpen(true)}
         >

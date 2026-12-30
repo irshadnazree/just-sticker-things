@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_SETTINGS } from '../model.ts'
 import {
   NewerDataError,
   SCHEMA_VERSION,
@@ -48,7 +49,20 @@ describe('parseLayout', () => {
   })
 
   it('is empty when nothing is stored', () => {
-    expect(parseLayout(undefined, new Set())).toEqual({ placements: [] })
+    expect(parseLayout(undefined, new Set())).toEqual({
+      placements: [],
+      settings: DEFAULT_SETTINGS,
+    })
+  })
+
+  it('keeps settings within what the controls offer', () => {
+    const settings = { minShowing: 5, maxTilt: 'wild', keepLogoClear: true, useCount: 400 }
+    expect(parseLayout({ version: 1, settings }, new Set()).settings).toEqual({
+      minShowing: 50,
+      maxTilt: 15,
+      keepLogoClear: true,
+      useCount: 32,
+    })
   })
 
   it('refuses data from a newer version', () => {

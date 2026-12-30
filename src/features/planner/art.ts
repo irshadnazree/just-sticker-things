@@ -3,6 +3,10 @@ import type { Point } from '../../shared/lib/geometry.ts'
 import type { Placement, Sticker } from '../../shared/lib/model.ts'
 import type { Placements } from '../../shared/lib/placements.ts'
 import { createArtCache, touchesSticker } from '../../shared/lib/sticker-art.ts'
+import { createSilhouetteSource } from './silhouettes.ts'
+
+/** Outlines of the person's stickers, shared by everything that needs their shape. */
+export const silhouettes = createSilhouetteSource()
 
 const listeners = new Set<() => void>()
 
@@ -38,8 +42,7 @@ export function stickerAt(
     if (!sticker || !insideBox(point, placement, sticker)) {
       continue
     }
-    const silhouette = art.get(sticker)?.silhouette
-    if (!silhouette || touchesSticker(point, placement, sticker, silhouette)) {
+    if (touchesSticker(point, placement, sticker, silhouettes.of(sticker))) {
       return sticker.id
     }
     byBox ??= sticker.id

@@ -19,9 +19,21 @@ export interface Placement {
   readonly angle: number
 }
 
+/** How arranging places stickers. */
+export interface ArrangeSettings {
+  /** Smallest percentage of each sticker that must stay visible. */
+  readonly minShowing: number
+  /** Largest turn either way, in degrees. */
+  readonly maxTilt: number
+  readonly keepLogoClear: boolean
+  /** Most stickers to put on the lid. */
+  readonly useCount: number
+}
+
 export interface Layout {
   /** Bottom sticker first. */
   readonly placements: ReadonlyArray<Placement>
+  readonly settings: ArrangeSettings
 }
 
 export interface PlannerData {
@@ -53,6 +65,13 @@ export const LID: Lid = {
 }
 
 export const MAX_ON_LID = 32
+export const DEFAULT_SETTINGS: ArrangeSettings = {
+  minShowing: 75,
+  maxTilt: 15,
+  keepLogoClear: false,
+  useCount: MAX_ON_LID,
+}
+
 export const MIN_STICKER_CM = 0.5
 export const MAX_STICKER_CM = 60
 

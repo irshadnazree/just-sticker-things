@@ -13,6 +13,7 @@ export function SelectedSticker({ onEdit }: { onEdit: (id: string) => void }) {
   const placement = usePlanner((state) =>
     state.selectedId ? findPlacement(shownPlacements(state), state.selectedId) : undefined,
   )
+  const isArranging = usePlanner((state) => state.arranging !== null)
   const { select, setDraft, commitDraft, bringToFront, sendToBack, takeOff } = usePlanner.getState()
   const sticker = stickers.find(({ id }) => id === selectedId)
   const placedIds = new Set(onLid.map(({ stickerId }) => stickerId))
@@ -29,7 +30,7 @@ export function SelectedSticker({ onEdit }: { onEdit: (id: string) => void }) {
           placeholder={items.length > 0 ? 'Choose a sticker' : 'No stickers on the lid'}
           items={items}
           value={placement ? selectedId : null}
-          disabled={items.length === 0}
+          disabled={items.length === 0 || isArranging}
           onValueChange={select}
         />
         <p className="selected-facts jt-muted jt-num">
@@ -53,7 +54,7 @@ export function SelectedSticker({ onEdit }: { onEdit: (id: string) => void }) {
                 replacePlacement(onLid, { ...placement, angle: angle === 180 ? -180 : angle }),
               )
             }
-            onValueCommit={() => commitDraft()}
+            onValueCommit={() => commitDraft(sticker.id)}
           />
           <div className="selected-actions">
             <Button size="sm" onClick={() => bringToFront(sticker.id)}>

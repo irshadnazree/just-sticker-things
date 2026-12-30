@@ -12,6 +12,7 @@ const HANDLE_GAP_PX = 18
 const OUTLINE_PX = 2
 
 const SELECTED = '#c5e98a'
+const BURIED = '#ff5a4d'
 const SELECTED_INK = '#1e1a41'
 
 /** Where the turning handle sits: above the sticker, or below it when there is no room above. */
@@ -38,6 +39,21 @@ export function handlePoint(
 
 export function touchesHandle(point: Point, handle: Point, { scale }: Projection): boolean {
   return Math.hypot(point.x - handle.x, point.y - handle.y) * scale <= HANDLE_REACH_PX
+}
+
+/** Outlines a sticker that would show too little. */
+export function paintBuried(
+  paint: Paint,
+  placement: Placement,
+  size: SizeCm,
+  { scale }: Projection,
+) {
+  paint.strokeStyle = BURIED
+  paint.lineWidth = (OUTLINE_PX + 1) / scale
+  withPlacement(paint, placement, () => {
+    paint.setLineDash([8 / scale, 5 / scale])
+    paint.strokeRect(-size.widthCm / 2, -size.heightCm / 2, size.widthCm, size.heightCm)
+  })
 }
 
 export function paintSelection(

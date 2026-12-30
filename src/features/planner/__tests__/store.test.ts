@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { MAX_ON_LID } from '../../../shared/lib/model.ts'
+import { arrange } from '../../../engine/arrange/arrange.ts'
+import type { Arrange } from '../../../engine/arrange/client.ts'
+import { DEFAULT_SETTINGS, LID, MAX_ON_LID } from '../../../shared/lib/model.ts'
 import type { PlannerData, Sticker } from '../../../shared/lib/model.ts'
 import { NewerDataError } from '../../../shared/lib/schema.ts'
+import { rectangleSilhouette } from '../../../shared/lib/sticker-art.ts'
 import type { PlannerStorage } from '../../../shared/lib/storage.ts'
 import { createPlannerStore } from '../store.ts'
 
@@ -16,7 +19,7 @@ const sticker = (id: string): Sticker => ({
 const many = (count: number) => Array.from({ length: count }, (_, index) => sticker(`s${index}`))
 
 class MemoryStorage implements PlannerStorage {
-  saved: PlannerData = { stickers: [], layout: { placements: [] } }
+  saved: PlannerData = { stickers: [], layout: { placements: [], settings: DEFAULT_SETTINGS } }
   saves = 0
   failure: Error | null = null
 
@@ -36,8 +39,19 @@ class MemoryStorage implements PlannerStorage {
   }
 }
 
+const arrangeHere: Arrange = async (request, onProgress) =>
+  arrange(request, { random: Math.random, now: () => performance.now() * 20, onProgress })
+
+const storeOn = (storage: PlannerStorage, arrangeWith = arrangeHere, still = false) =>
+  createPlannerStore({
+    storage,
+    silhouettes: { of: rectangleSilhouette, read: () => Promise.resolve() },
+    arrange: arrangeWith,
+    prefersStill: () => still,
+  })
+
 let storage = new MemoryStorage()
-let store = createPlannerStore(storage)
+let store = storeOn(storage)
 const placed = () => store.getState().history.present.map(({ stickerId }) => stickerId)
 
 function storeReaches(reached: () => boolean): Promise<void> {
@@ -55,7 +69,7 @@ function storeReaches(reached: () => boolean): Promise<void> {
 
 beforeEach(async () => {
   storage = new MemoryStorage()
-  store = createPlannerStore(storage)
+  store = storeOn(storage)
   await store.getState().load()
 })
 
@@ -75,7 +89,7 @@ describe('the lid', () => {
     for (const xCm of [6, 7, 8]) {
       store.getState().setDraft([{ stickerId: 'a', xCm, yCm: 5, angle: 0 }])
     }
-    store.getState().commitDraft()
+    store.getState().commitDraft('a')
     expect(store.getState().history.present[0]).toMatchObject({ xCm: 8 })
     store.getState().undo()
     expect(store.getState().history.present[0]).toMatchObject({ xCm: 5 })
@@ -83,8 +97,8 @@ describe('the lid', () => {
 
   it('brings a sticker dragged over the edge back onto the lid', () => {
     store.getState().addStickers([sticker('a')])
-    store.getState().putOnLid('a', { x: 0, y: 0 })
-    expect(store.getState().history.present[0]).toMatchObject({ xCm: 2, yCm: 1 })
+    store.getState().putOnLid('a', { x: 0, y: 10 })
+    expect(store.getState().history.present[0]).toMatchObject({ xCm: 2, yCm: 10 })
   })
 
   it('undoes taking everything off', () => {
@@ -103,6 +117,94 @@ describe('the lid', () => {
     expect(placed()).toEqual(['s2', 's0', 's1'])
     store.getState().bringToFront('s0')
     expect(placed()).toEqual(['s2', 's1', 's0'])
+  })
+})
+
+const drag = (stickerId: string, xCm: number, yCm: number) => {
+  const others = store.getState().history.present.filter((one) => one.stickerId !== stickerId)
+  store.getState().setDraft([...others, { stickerId, xCm, yCm, angle: 0 }])
+  store.getState().commitDraft(stickerId, { dragged: true })
+}
+
+describe('moving by hand', () => {
+  it('shifts a sticker that would bury another', () => {
+    store.getState().addStickers(many(2))
+    store.getState().putOnLid('s0', { x: 6, y: 6 })
+    store.getState().putOnLid('s1', { x: 20, y: 6 })
+    drag('s1', 6, 6)
+    expect(store.getState().note).toContain('Shifted')
+    const [below, above] = store.getState().history.present
+    const apart = Math.hypot(above.xCm - below.xCm, above.yCm - below.yCm)
+    expect(apart).toBeGreaterThan(1.3)
+    expect(apart).toBeLessThan(4)
+  })
+
+  it('sends a sticker back when there is no room, and keeps the layout as it was', () => {
+    const plank = (id: string): Sticker => ({ ...sticker(id), widthCm: 30, heightCm: 21 })
+    store.getState().addStickers([plank('big'), sticker('a')])
+    store.getState().putOnLid('big')
+    const before = store.getState().history
+    store.getState().setSettings({ minShowing: 100 })
+    drag('a', 15, 11)
+    expect(store.getState().note).toContain('went back')
+    expect(store.getState().history).toBe(before)
+    store.getState().putOnLid('a')
+    expect(store.getState().note).toContain('No room')
+  })
+})
+
+describe('arranging', () => {
+  it('uses as many as asked, as one undo step', async () => {
+    store.getState().addStickers(many(8))
+    store.getState().setSettings({ useCount: 5 })
+    await store.getState().arrangeAll()
+    expect(placed()).toHaveLength(5)
+    expect(store.getState().arranging).toBeNull()
+    store.getState().undo()
+    expect(placed()).toEqual([])
+  })
+
+  it('re-arranges only what is on the lid', async () => {
+    store.getState().addStickers(many(8))
+    store.getState().putOnLid('s3')
+    store.getState().putOnLid('s6')
+    await store.getState().rearrange()
+    expect(placed().toSorted()).toEqual(['s3', 's6'])
+  })
+
+  it('locks the lid until it is done', async () => {
+    const watched = storeOn(storage, async (request, onProgress) => {
+      onProgress([], 0.5)
+      watched.getState().putOnLid('s0')
+      watched.getState().undo()
+      watched.getState().deleteSticker('s0')
+      watched.getState().dropDraft()
+      expect(watched.getState()).toMatchObject({ arranging: 0.5, draft: [] })
+      return arrangeHere(request, onProgress)
+    })
+    await watched.getState().load()
+    watched.getState().addStickers(many(2))
+    await watched.getState().arrangeAll()
+    expect(watched.getState().history.present).toHaveLength(2)
+    expect(watched.getState().history.past).toHaveLength(1)
+  })
+
+  it('leaves the layout alone when arranging breaks', async () => {
+    const broken = storeOn(storage, () => Promise.reject(new Error('crashed')))
+    await broken.getState().load()
+    broken.getState().addStickers(many(2))
+    broken.getState().putOnLid('s0')
+    const before = broken.getState().history
+    await broken.getState().arrangeAll()
+    expect(broken.getState()).toMatchObject({ history: before, arranging: null, draft: null })
+    expect(broken.getState().note).toContain("didn't work")
+  })
+
+  it('says how many stickers break a stricter rule', () => {
+    store.getState().addStickers([sticker('a')])
+    store.getState().putOnLid('a', { x: LID.widthCm / 2, y: LID.heightCm / 2 })
+    store.getState().setSettings({ keepLogoClear: true })
+    expect(store.getState().note).toBe('1 sticker breaks that rule now. Arrange to fix it.')
   })
 })
 
@@ -134,7 +236,7 @@ describe('saving', () => {
     store.getState().addStickers([sticker('a')])
     store.getState().putOnLid('a')
     await storeReaches(() => storage.saved.layout.placements.length === 1)
-    const reopened = createPlannerStore(storage)
+    const reopened = storeOn(storage)
     await reopened.getState().load()
     expect(reopened.getState().stickers).toEqual(store.getState().stickers)
     expect(reopened.getState().history.present).toEqual(store.getState().history.present)
@@ -158,7 +260,7 @@ describe('saving', () => {
   it('never writes over data it could not read', async () => {
     const locked = new MemoryStorage()
     locked.failure = new NewerDataError()
-    const reader = createPlannerStore(locked)
+    const reader = storeOn(locked)
     await reader.getState().load()
     expect(reader.getState()).toMatchObject({ phase: 'ready', saveProblem: 'newer-data' })
 

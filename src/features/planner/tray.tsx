@@ -58,6 +58,7 @@ function useMousePullFromTray(gestures: LidGestures | null) {
 export function Tray({ addButton, gestures, onEdit, onDelete }: TrayProps) {
   const stickers = usePlanner((state) => state.stickers)
   const onLid = usePlanner((state) => state.history.present)
+  const isArranging = usePlanner((state) => state.arranging !== null)
   const startPull = useMousePullFromTray(gestures)
   const placed = new Set(onLid.map(({ stickerId }) => stickerId))
   const waiting = stickers.filter(({ id }) => !placed.has(id))
@@ -66,6 +67,7 @@ export function Tray({ addButton, gestures, onEdit, onDelete }: TrayProps) {
     <li key={sticker.id} className="tile">
       <button
         type="button"
+        disabled={isArranging}
         className="tile-add"
         aria-label={`Put ${sticker.name} on the lid`}
         title={sticker.name}
@@ -85,6 +87,7 @@ export function Tray({ addButton, gestures, onEdit, onDelete }: TrayProps) {
               iconOnly
               size="sm"
               variant="ghost"
+              disabled={isArranging}
               className="tile-menu"
               aria-label={`More for ${sticker.name}`}
             />

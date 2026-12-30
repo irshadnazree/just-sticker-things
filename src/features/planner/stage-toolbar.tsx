@@ -10,8 +10,8 @@ import { usePlanner } from './store.ts'
 import { MAX_ZOOM, MIN_ZOOM, WHOLE_LID, stepZoom } from './view.ts'
 
 export function StageToolbar() {
-  const canUndo = usePlanner((state) => state.history.past.length > 0)
-  const canRedo = usePlanner((state) => state.history.future.length > 0)
+  const canUndo = usePlanner((state) => state.arranging === null && state.history.past.length > 0)
+  const canRedo = usePlanner((state) => state.arranging === null && state.history.future.length > 0)
   const view = usePlanner((state) => state.view)
   const viewport = usePlanner((state) => state.viewport)
   const { undo, redo, setView } = usePlanner.getState()

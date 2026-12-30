@@ -1,6 +1,6 @@
-import { normalizeAngle } from './geometry.ts'
-import { MAX_ON_LID } from './model.ts'
-import type { Layout, Placement, Sticker } from './model.ts'
+import { clamp, normalizeAngle } from './geometry.ts'
+import { DEFAULT_SETTINGS, MAX_ON_LID } from './model.ts'
+import type { ArrangeSettings, Layout, Placement, Sticker } from './model.ts'
 
 /** Raise when stored data changes in a way older code would misread. New optional fields don't need it. */
 export const SCHEMA_VERSION = 1
@@ -56,6 +56,19 @@ function parsePlacement(value: unknown): Placement | null {
   return { stickerId, xCm, yCm, angle: isFiniteNumber(angle) ? normalizeAngle(angle) : 0 }
 }
 
+const within = (value: unknown, min: number, max: number, fallback: number) =>
+  isFiniteNumber(value) ? clamp(value, min, max) : fallback
+
+function parseSettings(value: unknown): ArrangeSettings {
+  const { minShowing, maxTilt, keepLogoClear, useCount } = isFields(value) ? value : {}
+  return {
+    minShowing: within(minShowing, 50, 100, DEFAULT_SETTINGS.minShowing),
+    maxTilt: within(maxTilt, 0, 180, DEFAULT_SETTINGS.maxTilt),
+    keepLogoClear: keepLogoClear === true,
+    useCount: Math.round(within(useCount, 1, MAX_ON_LID, DEFAULT_SETTINGS.useCount)),
+  }
+}
+
 /** Sorts stickers into the order stored beside the layout. Ones it doesn't list go last. */
 export function inStoredOrder(stickers: ReadonlyArray<Sticker>, layout: unknown): Array<Sticker> {
   const order = isFields(layout) && Array.isArray(layout.stickerOrder) ? layout.stickerOrder : []
@@ -67,7 +80,7 @@ export function inStoredOrder(stickers: ReadonlyArray<Sticker>, layout: unknown)
 /** Reads a stored layout, dropping repeats, unknown stickers and anything past the lid's limit. */
 export function parseLayout(value: unknown, stickerIds: ReadonlySet<string>): Layout {
   if (!isFields(value)) {
-    return { placements: [] }
+    return { placements: [], settings: DEFAULT_SETTINGS }
   }
   requireKnownVersion(value)
   const placements = new Map<string, Placement>()
@@ -77,5 +90,8 @@ export function parseLayout(value: unknown, stickerIds: ReadonlySet<string>): La
       placements.set(placement.stickerId, placement)
     }
   }
-  return { placements: [...placements.values()].slice(0, MAX_ON_LID) }
+  return {
+    placements: [...placements.values()].slice(0, MAX_ON_LID),
+    settings: parseSettings(value.settings),
+  }
 }

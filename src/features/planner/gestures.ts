@@ -17,7 +17,7 @@ type Gesture =
   | { kind: 'pan'; last: Point }
   | { kind: 'pinch' }
   | { kind: 'lift'; id: string; from: Point; grip: Point }
-  | { kind: 'move'; placement: Placement; grip: Point; outside: boolean; note: string }
+  | { kind: 'move'; placement: Placement; grip: Point; outside: boolean }
   | { kind: 'turn'; placement: Placement; startTurn: number; moved: boolean }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -125,10 +125,10 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
       dropDraft()
       takeOff(current.placement.stickerId)
     } else if (current.kind === 'move') {
-      commitDraft(current.note)
       select(current.placement.stickerId)
+      commitDraft(current.placement.stickerId, { dragged: true })
     } else if (current.kind === 'turn' && current.moved) {
-      commitDraft()
+      commitDraft(current.placement.stickerId)
     }
   }
 
@@ -141,8 +141,8 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
     cancel,
 
     pointerDown(event: PointerEvent) {
-      const { phase } = usePlanner.getState()
-      if (phase !== 'ready' || event.button !== 0) {
+      const { phase, arranging } = usePlanner.getState()
+      if (phase !== 'ready' || arranging !== null || event.button !== 0) {
         return
       }
       const pixel = pixelOf(event)
@@ -159,7 +159,10 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
       if (gesture) {
         return
       }
-      const { history, setNote } = usePlanner.getState()
+      const { arranging, history, setNote } = usePlanner.getState()
+      if (arranging !== null) {
+        return
+      }
       if (history.present.length >= MAX_ON_LID) {
         setNote(LID_FULL)
         return
@@ -171,7 +174,6 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
         placement: { stickerId: id, xCm: x, yCm: y, angle: 0 },
         grip: { x: 0, y: 0 },
         outside: true,
-        note: 'Added to the lid.',
       }
       moveTo(pixelOf(event), gesture)
     },
@@ -201,7 +203,7 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
           const placement = findPlacement(history.present, gesture.id)
           if (placement && distance(pixel, gesture.from) >= DRAG_THRESHOLD_PX) {
             const { grip } = gesture
-            moveTo(pixel, { kind: 'move', placement, grip, outside: false, note: '' })
+            moveTo(pixel, { kind: 'move', placement, grip, outside: false })
           }
           break
         }
