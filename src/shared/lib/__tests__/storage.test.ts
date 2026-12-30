@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
 
-import { DEFAULT_SETTINGS } from '../model.ts'
+import { DEFAULT_SETTINGS, NOTHING_ON_LID } from '../model.ts'
 import type { Layout, Sticker } from '../model.ts'
 import { NewerDataError } from '../schema.ts'
 import { createPlannerStorage } from '../storage.ts'
@@ -12,11 +12,14 @@ const sticker = (id: string, picture = id): Sticker => ({
   widthCm: 4,
   heightCm: 3,
   cutout: new Blob([picture], { type: 'image/png' }),
+  groupId: null,
 })
-const place = (stickerId: string) => ({ stickerId, xCm: 3, yCm: 4, angle: -15 })
+const place = (stickerId: string) => ({ stickerId, xCm: 3, yCm: 4, angle: -15, pinned: true })
 
 const layoutOf = (placements: Layout['placements']): Layout => ({
   placements,
+  emptySpots: [{ id: 'spot', xCm: 1, yCm: 2, widthCm: 5, heightCm: 5 }],
+  groups: [{ id: 'cats', name: 'Cats' }],
   settings: { ...DEFAULT_SETTINGS, maxTilt: 40 },
 })
 
@@ -36,7 +39,7 @@ async function writeRow(name: string, row: unknown) {
 it('starts empty', async () => {
   expect(await createPlannerStorage('empty').load()).toEqual({
     stickers: [],
-    layout: { placements: [], settings: DEFAULT_SETTINGS },
+    layout: { ...NOTHING_ON_LID, groups: [], settings: DEFAULT_SETTINGS },
   })
 })
 

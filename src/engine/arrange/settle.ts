@@ -92,7 +92,7 @@ const SWAP_BACK_REACH_CM = 6
 
 /**
  * Trades a dragged sticker's old spot with one of the stickers nearest to where it was dropped, for
- * lids with no room left. Returns `null` when no trade follows the rules.
+ * lids with no room left. Pinned stickers never trade. Returns `null` when no trade follows the rules.
  */
 export function swapPlaces(
   before: Placements,
@@ -107,6 +107,7 @@ export function swapPlaces(
   const far = ({ xCm, yCm }: { xCm: number; yCm: number }) =>
     Math.hypot(xCm - drop.xCm, yCm - drop.yCm)
   const nearest = withoutSticker(before, stickerId)
+    .filter(({ pinned }) => !pinned)
     .toSorted((a, b) => far(a) - far(b))
     .slice(0, SWAP_CANDIDATES)
   for (const other of nearest) {

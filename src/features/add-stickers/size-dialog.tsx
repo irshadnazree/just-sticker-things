@@ -33,6 +33,7 @@ function toSticker({ id, name, widthCm, cutout }: Draft): Sticker | null {
         widthCm,
         heightCm: widthCm * cutout.shape,
         cutout: cutout.picture,
+        groupId: null,
       }
     : null
 }

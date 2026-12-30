@@ -1,4 +1,5 @@
 import { clamp } from '../../shared/lib/geometry.ts'
+import type { Point } from '../../shared/lib/geometry.ts'
 import { LID } from '../../shared/lib/model.ts'
 import type { Placement, Rect } from '../../shared/lib/model.ts'
 import type { Placements } from '../../shared/lib/placements.ts'
@@ -50,6 +51,8 @@ export function forbiddenCells(keepClear: ReadonlyArray<Rect>): Uint8Array {
 export interface Piece {
   readonly placement: Placement
   readonly silhouette: Silhouette
+  /** Grid cell the placement itself falls in. */
+  readonly home: Readonly<Point>
   raster: Raster
   angle: number
   x: number
@@ -73,13 +76,17 @@ function toPiece(placement: Placement, silhouettes: Silhouettes): Piece {
   if (!silhouette) {
     throw new Error(`No silhouette for sticker ${placement.stickerId}`)
   }
+  const home = {
+    x: Math.round(placement.xCm * CELLS_PER_CM - 0.5),
+    y: Math.round(placement.yCm * CELLS_PER_CM - 0.5),
+  }
   const piece = {
     placement,
     silhouette,
+    home,
     raster: rasterise(silhouette, placement.angle),
     angle: placement.angle,
-    x: Math.round(placement.xCm * CELLS_PER_CM - 0.5),
-    y: Math.round(placement.yCm * CELLS_PER_CM - 0.5),
+    ...home,
     hiddenCells: 0,
     hiddenWeight: 0,
     forbiddenCells: 0,
@@ -137,8 +144,12 @@ export class Board {
     return this.pieces[index].forbiddenCells > TOLERATED_CELLS
   }
 
+  /** Gives back the very same placement for a sticker that hasn't left its place. */
   placementOf(index: number): Placement {
-    const { placement, x, y, angle } = this.pieces[index]
+    const { placement, x, y, angle, home } = this.pieces[index]
+    if (placement.pinned || (x === home.x && y === home.y && angle === placement.angle)) {
+      return placement
+    }
     return {
       ...placement,
       xCm: (x + 0.5) / CELLS_PER_CM,
@@ -204,4 +215,14 @@ export function findOffenders(
   return placements
     .filter((_, index) => board.isBuried(index) || board.isMisplaced(index))
     .map(({ stickerId }) => stickerId)
+}
+
+/** Finds the stickers on a part of the lid to keep clear, or over its edge. */
+export function findMisplaced(
+  placements: Placements,
+  silhouettes: Silhouettes,
+  rules: Rules,
+): ReadonlyArray<string> {
+  const board = new Board(placements, silhouettes, rules)
+  return placements.filter((_, index) => board.isMisplaced(index)).map(({ stickerId }) => stickerId)
 }

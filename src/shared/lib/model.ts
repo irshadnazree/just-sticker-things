@@ -6,6 +6,14 @@ export interface Sticker {
   readonly heightCm: number
   /** PNG with everything outside the sticker's edge transparent. */
   readonly cutout: Blob
+  /** Group it sits with, or `null` when it is on its own. */
+  readonly groupId: string | null
+}
+
+/** Stickers that should sit together. */
+export interface Group {
+  readonly id: string
+  readonly name: string
 }
 
 /** Where one sticker sits on the lid. */
@@ -17,6 +25,8 @@ export interface Placement {
   readonly yCm: number
   /** Clockwise degrees, from -180 up to but not including 180. */
   readonly angle: number
+  /** Arranging never moves a pinned sticker. */
+  readonly pinned: boolean
 }
 
 /** How arranging places stickers. */
@@ -28,11 +38,20 @@ export interface ArrangeSettings {
   readonly keepLogoClear: boolean
   /** Most stickers to put on the lid. */
   readonly useCount: number
+  readonly keepGroupsTogether: boolean
+  /** Whether a dropped sticker is pinned, so the others make way for it. */
+  readonly pinOnDrop: boolean
 }
 
-export interface Layout {
+/** What undo and redo step through. */
+export interface Arrangement {
   /** Bottom sticker first. */
   readonly placements: ReadonlyArray<Placement>
+  readonly emptySpots: ReadonlyArray<EmptySpot>
+}
+
+export interface Layout extends Arrangement {
+  readonly groups: ReadonlyArray<Group>
   readonly settings: ArrangeSettings
 }
 
@@ -46,6 +65,11 @@ export interface Rect {
   readonly yCm: number
   readonly widthCm: number
   readonly heightCm: number
+}
+
+/** A part of the lid that arranging keeps free of stickers. */
+export interface EmptySpot extends Rect {
+  readonly id: string
 }
 
 export interface Lid {
@@ -70,7 +94,11 @@ export const DEFAULT_SETTINGS: ArrangeSettings = {
   maxTilt: 15,
   keepLogoClear: false,
   useCount: MAX_ON_LID,
+  keepGroupsTogether: true,
+  pinOnDrop: true,
 }
+export const NOTHING_ON_LID: Arrangement = { placements: [], emptySpots: [] }
+export const MIN_SPOT_CM = 1.5
 
 export const MIN_STICKER_CM = 0.5
 export const MAX_STICKER_CM = 60

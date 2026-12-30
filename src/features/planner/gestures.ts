@@ -1,16 +1,19 @@
-import { snapAngle } from '../../shared/lib/geometry.ts'
+import { clamp, keepSpotOnLid, snapAngle } from '../../shared/lib/geometry.ts'
 import type { Point } from '../../shared/lib/geometry.ts'
-import { LID, MAX_ON_LID } from '../../shared/lib/model.ts'
-import type { Placement } from '../../shared/lib/model.ts'
+import { LID, MAX_ON_LID, createId } from '../../shared/lib/model.ts'
+import type { EmptySpot, Placement } from '../../shared/lib/model.ts'
 import { findPlacement, onTop, replacePlacement } from '../../shared/lib/placements.ts'
 import { stickerAt } from './art.ts'
-import { handlePoint, touchesHandle } from './overlay.ts'
-import { LID_FULL, usePlanner } from './store.ts'
+import { handlePoint, spotCorner, touchesHandle } from './overlay.ts'
+import { LID_FULL, findSpot, usePlanner, withSpot } from './store.ts'
 import { panBy, project, toLid, zoomAt } from './view.ts'
 
 const DRAG_THRESHOLD_PX = 4
 const OFF_LID_CM = 1
 export const TURN_STEP = 5
+const TAPPED_SPOT_CM = 5
+
+type Reshape = (pointer: Point) => EmptySpot
 
 type Gesture =
   | { kind: 'press'; from: Point }
@@ -19,6 +22,7 @@ type Gesture =
   | { kind: 'lift'; id: string; from: Point; grip: Point }
   | { kind: 'move'; placement: Placement; grip: Point; outside: boolean }
   | { kind: 'turn'; placement: Placement; startTurn: number; moved: boolean }
+  | { kind: 'spot'; from: Point; spot: EmptySpot; moved: boolean; reshape: Reshape }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const turnTowards = (centre: Placement, point: Point) =>
@@ -29,12 +33,67 @@ function lidPoint(pixel: Point): Point {
   return toLid(pixel, project(view, viewport))
 }
 
+/** A 5 × 5 cm empty spot around a point. */
+export function spotAround({ x, y }: Point): EmptySpot {
+  const size = TAPPED_SPOT_CM
+  return keepSpotOnLid(
+    { id: createId(), xCm: x - size / 2, yCm: y - size / 2, widthCm: size, heightCm: size },
+    LID,
+  )
+}
+
+function drawSpot(from: Point): Reshape {
+  const start = { x: clamp(from.x, 0, LID.widthCm), y: clamp(from.y, 0, LID.heightCm) }
+  const id = createId()
+  return (point) => {
+    const x = clamp(point.x, 0, LID.widthCm)
+    const y = clamp(point.y, 0, LID.heightCm)
+    return {
+      id,
+      xCm: Math.min(x, start.x),
+      yCm: Math.min(y, start.y),
+      widthCm: Math.abs(x - start.x),
+      heightCm: Math.abs(y - start.y),
+    }
+  }
+}
+
+const resizeSpot =
+  (spot: EmptySpot): Reshape =>
+  ({ x, y }) =>
+    keepSpotOnLid(
+      {
+        ...spot,
+        widthCm: Math.min(x, LID.widthCm) - spot.xCm,
+        heightCm: Math.min(y, LID.heightCm) - spot.yCm,
+      },
+      LID,
+    )
+
+const moveSpot =
+  (spot: EmptySpot, from: Point): Reshape =>
+  ({ x, y }) =>
+    keepSpotOnLid({ ...spot, xCm: spot.xCm + x - from.x, yCm: spot.yCm + y - from.y }, LID)
+
+const isInSpot = ({ x, y }: Point, { xCm, yCm, widthCm, heightCm }: EmptySpot) =>
+  x >= xCm && y >= yCm && x <= xCm + widthCm && y <= yCm + heightCm
+
 function begin(pixel: Point): Gesture {
-  const { history, stickers, selectedId, view, viewport } = usePlanner.getState()
+  const { history, stickers, selectedId, addingSpot, view, viewport } = usePlanner.getState()
+  const { placements, emptySpots } = history.present
   const byId = new Map(stickers.map((sticker) => [sticker.id, sticker]))
   const projection = project(view, viewport)
   const point = toLid(pixel, projection)
-  const selected = selectedId ? findPlacement(history.present, selectedId) : undefined
+  if (addingSpot) {
+    const reshape = drawSpot(point)
+    return { kind: 'spot', from: pixel, spot: spotAround(point), moved: false, reshape }
+  }
+  const selectedSpot = selectedId ? findSpot(history.present, selectedId) : undefined
+  if (selectedSpot && touchesHandle(point, spotCorner(selectedSpot), projection)) {
+    const reshape = resizeSpot(selectedSpot)
+    return { kind: 'spot', from: pixel, spot: selectedSpot, moved: false, reshape }
+  }
+  const selected = selectedId ? findPlacement(placements, selectedId) : undefined
   const selectedSticker = selectedId ? byId.get(selectedId) : undefined
   if (selected && selectedSticker) {
     const handle = handlePoint(selected, selectedSticker, projection, viewport)
@@ -43,10 +102,15 @@ function begin(pixel: Point): Gesture {
       return { kind: 'turn', placement: selected, startTurn, moved: false }
     }
   }
-  const id = stickerAt(point, history.present, byId)
-  const placement = id ? findPlacement(history.present, id) : undefined
+  const id = stickerAt(point, placements, byId)
+  const placement = id ? findPlacement(placements, id) : undefined
   if (!id || !placement) {
-    return { kind: 'press', from: pixel }
+    const spot = emptySpots.findLast((candidate) => isInSpot(point, candidate))
+    if (!spot) {
+      return { kind: 'press', from: pixel }
+    }
+    usePlanner.getState().select(spot.id)
+    return { kind: 'spot', from: pixel, spot, moved: false, reshape: moveSpot(spot, point) }
   }
   usePlanner.getState().select(id)
   const grip = { x: point.x - placement.xCm, y: point.y - placement.yCm }
@@ -80,10 +144,11 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
   }
 
   const moveTo = (pixel: Point, current: Extract<Gesture, { kind: 'move' }>) => {
-    const { history, setDraft } = usePlanner.getState()
+    const { history, settings, setDraft } = usePlanner.getState()
     const point = lidPoint(pixel)
     const placement = {
       ...current.placement,
+      pinned: current.placement.pinned || settings.pinOnDrop,
       xCm: Math.min(LID.widthCm, Math.max(0, point.x - current.grip.x)),
       yCm: Math.min(LID.heightCm, Math.max(0, point.y - current.grip.y)),
     }
@@ -93,7 +158,7 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
       point.x > LID.widthCm + OFF_LID_CM ||
       point.y > LID.heightCm + OFF_LID_CM
     gesture = { ...current, placement, outside }
-    setDraft(onTop(history.present, placement))
+    setDraft({ placements: onTop(history.present.placements, placement) })
   }
 
   const pinch = (id: number, pixel: Point) => {
@@ -118,7 +183,7 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
   }
 
   const finish = (current: Gesture) => {
-    const { select, commitDraft, dropDraft, takeOff } = usePlanner.getState()
+    const { select, commitDraft, dropDraft, takeOff, addingSpot, saveSpot } = usePlanner.getState()
     if (current.kind === 'press') {
       select(null)
     } else if (current.kind === 'move' && current.outside) {
@@ -126,9 +191,11 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
       takeOff(current.placement.stickerId)
     } else if (current.kind === 'move') {
       select(current.placement.stickerId)
-      commitDraft(current.placement.stickerId, { dragged: true })
+      void commitDraft(current.placement.stickerId, { dragged: true })
     } else if (current.kind === 'turn' && current.moved) {
-      commitDraft(current.placement.stickerId)
+      void commitDraft(current.placement.stickerId)
+    } else if (current.kind === 'spot' && (current.moved || addingSpot)) {
+      void saveSpot(current.spot)
     }
   }
 
@@ -163,19 +230,18 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
       if (arranging !== null) {
         return
       }
-      if (history.present.length >= MAX_ON_LID) {
+      if (history.present.placements.length >= MAX_ON_LID) {
         setNote(LID_FULL)
         return
       }
       const { x, y } = lidPoint(pixelOf(event))
       pointers.set(event.pointerId, pixelOf(event))
-      gesture = {
+      moveTo(pixelOf(event), {
         kind: 'move',
-        placement: { stickerId: id, xCm: x, yCm: y, angle: 0 },
+        placement: { stickerId: id, xCm: x, yCm: y, angle: 0, pinned: false },
         grip: { x: 0, y: 0 },
         outside: true,
-      }
-      moveTo(pixelOf(event), gesture)
+      })
     },
 
     pointerMove(event: PointerEvent) {
@@ -200,7 +266,7 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
           pinch(event.pointerId, pixel)
           break
         case 'lift': {
-          const placement = findPlacement(history.present, gesture.id)
+          const placement = findPlacement(history.present.placements, gesture.id)
           if (placement && distance(pixel, gesture.from) >= DRAG_THRESHOLD_PX) {
             const { grip } = gesture
             moveTo(pixel, { kind: 'move', placement, grip, outside: false })
@@ -216,10 +282,17 @@ export function createLidGestures(canvas: HTMLCanvasElement): LidGestures {
           if (angle !== gesture.placement.angle || gesture.moved) {
             const placement = { ...gesture.placement, angle }
             gesture = { ...gesture, moved: true }
-            setDraft(replacePlacement(history.present, placement))
+            setDraft({ placements: replacePlacement(history.present.placements, placement) })
           }
           break
         }
+        case 'spot':
+          if (gesture.moved || distance(pixel, gesture.from) >= DRAG_THRESHOLD_PX) {
+            const spot = gesture.reshape(lidPoint(pixel))
+            gesture = { ...gesture, spot, moved: true }
+            setDraft({ emptySpots: withSpot(history.present.emptySpots, spot) })
+          }
+          break
       }
       pointers.set(event.pointerId, pixel)
     },

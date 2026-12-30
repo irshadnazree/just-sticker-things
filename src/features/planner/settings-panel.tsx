@@ -3,7 +3,9 @@ import { useState } from 'react'
 
 import { Section } from '../../shared/components/section.tsx'
 import { formatCm } from '../../shared/lib/format-cm.ts'
-import { LID, MAX_ON_LID } from '../../shared/lib/model.ts'
+import { LID, MAX_ON_LID, createId } from '../../shared/lib/model.ts'
+import type { Group } from '../../shared/lib/model.ts'
+import { GroupDialog } from './group-dialog.tsx'
 import { usePlanner } from './store.ts'
 
 const SHORTCUTS: ReadonlyArray<{ keys: ReadonlyArray<string>; does: string }> = [
@@ -77,14 +79,86 @@ function ArrangeSection() {
   )
 }
 
+function PinSection() {
+  const pinOnDrop = usePlanner((state) => state.settings.pinOnDrop)
+  const isLocked = usePlanner((state) => state.arranging !== null)
+  const pins = usePlanner(
+    (state) => state.history.present.placements.filter(({ pinned }) => pinned).length,
+  )
+  return (
+    <Section title="Pins">
+      <Switch
+        label="Pin stickers where I drop them"
+        description="The others make way. When this is off, a dropped sticker fits in around them."
+        disabled={isLocked}
+        checked={pinOnDrop}
+        onCheckedChange={(on) => usePlanner.getState().setSettings({ pinOnDrop: on })}
+      />
+      <Button disabled={isLocked || pins === 0} onClick={() => usePlanner.getState().unpinAll()}>
+        {pins > 0 ? `Unpin all ${pins}` : 'Unpin all'}
+      </Button>
+    </Section>
+  )
+}
+
+function GroupSection() {
+  const groups = usePlanner((state) => state.groups)
+  const stickers = usePlanner((state) => state.stickers)
+  const keepsTogether = usePlanner((state) => state.settings.keepGroupsTogether)
+  const isLocked = usePlanner((state) => state.arranging !== null)
+  const [editing, setEditing] = useState<Group | null>(null)
+  return (
+    <Section title="Groups">
+      {groups.length > 0 ? (
+        <>
+          <ul className="group-list">
+            {groups.map((group) => (
+              <li key={group.id}>
+                <Button
+                  className="group-button"
+                  disabled={isLocked}
+                  aria-label={`Edit ${group.name}`}
+                  onClick={() => setEditing(group)}
+                >
+                  <span className="group-name">{group.name}</span>
+                  <span className="jt-muted jt-num">
+                    {stickers.filter(({ groupId }) => groupId === group.id).length}
+                  </span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Switch
+            label="Keep groups together"
+            disabled={isLocked}
+            checked={keepsTogether}
+            onCheckedChange={(on) => usePlanner.getState().setSettings({ keepGroupsTogether: on })}
+          />
+        </>
+      ) : (
+        <p className="note jt-muted">Group stickers that should sit next to each other.</p>
+      )}
+      <Button
+        disabled={isLocked || stickers.length < 2}
+        onClick={() => setEditing({ id: createId(), name: '' })}
+      >
+        New group
+      </Button>
+      <GroupDialog group={editing} onClose={() => setEditing(null)} />
+    </Section>
+  )
+}
+
 export function SettingsPanel() {
   const phase = usePlanner((state) => state.phase)
   const isEmpty = usePlanner(
-    (state) => state.history.present.length === 0 || state.arranging !== null,
+    (state) => state.history.present.placements.length === 0 || state.arranging !== null,
   )
   return (
     <>
       <ArrangeSection key={phase} />
+      <PinSection />
+      <GroupSection />
       <Section title="Lid">
         <p className="note">
           {LID.name}

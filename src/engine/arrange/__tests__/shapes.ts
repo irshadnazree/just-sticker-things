@@ -35,4 +35,5 @@ export const at = (stickerId: string, xCm: number, yCm: number, angle = 0) => ({
   xCm,
   yCm,
   angle,
+  pinned: false,
 })

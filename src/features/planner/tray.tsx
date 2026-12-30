@@ -57,7 +57,7 @@ function useMousePullFromTray(gestures: LidGestures | null) {
 
 export function Tray({ addButton, gestures, onEdit, onDelete }: TrayProps) {
   const stickers = usePlanner((state) => state.stickers)
-  const onLid = usePlanner((state) => state.history.present)
+  const onLid = usePlanner((state) => state.history.present.placements)
   const isArranging = usePlanner((state) => state.arranging !== null)
   const startPull = useMousePullFromTray(gestures)
   const placed = new Set(onLid.map(({ stickerId }) => stickerId))

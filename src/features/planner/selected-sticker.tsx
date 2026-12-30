@@ -3,42 +3,60 @@ import { Button, Select, Slider } from '@irshadnazree/just-things-ui'
 import { formatCm } from '../../shared/lib/format-cm.ts'
 import { findPlacement, replacePlacement } from '../../shared/lib/placements.ts'
 import { TURN_STEP } from './gestures.ts'
-import { shownPlacements, usePlanner } from './store.ts'
+import { SpotControls } from './selected-spot.tsx'
+import { findSpot, shownArrangement, shownPlacements, usePlanner } from './store.ts'
 
-/** Controls for one sticker on the lid. The picker also makes every sticker reachable by keyboard. */
+/**
+ * Controls for one sticker or empty spot on the lid. The picker also makes all of them reachable by
+ * keyboard.
+ */
 export function SelectedSticker({ onEdit }: { onEdit: (id: string) => void }) {
   const stickers = usePlanner((state) => state.stickers)
-  const onLid = usePlanner((state) => state.history.present)
+  const onLid = usePlanner((state) => state.history.present.placements)
   const selectedId = usePlanner((state) => state.selectedId)
   const placement = usePlanner((state) =>
     state.selectedId ? findPlacement(shownPlacements(state), state.selectedId) : undefined,
   )
+  const spots = usePlanner((state) => state.history.present.emptySpots)
+  const spot = usePlanner((state) =>
+    state.selectedId ? findSpot(shownArrangement(state), state.selectedId) : undefined,
+  )
   const isArranging = usePlanner((state) => state.arranging !== null)
-  const { select, setDraft, commitDraft, bringToFront, sendToBack, takeOff } = usePlanner.getState()
+  const { select, setDraft, commitDraft, bringToFront, sendToBack, takeOff, pin, unpin } =
+    usePlanner.getState()
   const sticker = stickers.find(({ id }) => id === selectedId)
   const placedIds = new Set(onLid.map(({ stickerId }) => stickerId))
-  const items = stickers
-    .filter(({ id }) => placedIds.has(id))
-    .map(({ id, name }) => ({ value: id, label: name }))
+  const items = [
+    ...stickers
+      .filter(({ id }) => placedIds.has(id))
+      .map(({ id, name }) => ({ value: id, label: name })),
+    ...spots.map(({ id }, index) => ({ value: id, label: `Empty spot ${index + 1}` })),
+  ]
+  const facts = () => {
+    if (spot) {
+      return `Starts ${formatCm(spot.xCm)} cm from the left and ${formatCm(spot.yCm)} cm from the top. Drag to move it, or drag its corner to resize it.`
+    }
+    if (sticker && placement) {
+      return `${formatCm(sticker.widthCm)} × ${formatCm(sticker.heightCm)} cm. Its centre is ${formatCm(placement.xCm)} cm from the left and ${formatCm(placement.yCm)} cm from the top.`
+    }
+    return 'Select a sticker to turn it, change its layer or see where to stick it.'
+  }
 
   return (
-    <section className="selected" aria-label="Selected sticker">
+    <section className="selected" aria-label="Selection">
       <div className="selected-head">
         <Select
           className="selected-picker"
-          aria-label="Selected sticker"
-          placeholder={items.length > 0 ? 'Choose a sticker' : 'No stickers on the lid'}
+          aria-label="Selected sticker or empty spot"
+          placeholder={items.length > 0 ? 'Choose a sticker' : 'Nothing on the lid'}
           items={items}
-          value={placement ? selectedId : null}
+          value={placement || spot ? selectedId : null}
           disabled={items.length === 0 || isArranging}
           onValueChange={select}
         />
-        <p className="selected-facts jt-muted jt-num">
-          {sticker && placement
-            ? `${formatCm(sticker.widthCm)} × ${formatCm(sticker.heightCm)} cm. Its centre is ${formatCm(placement.xCm)} cm from the left and ${formatCm(placement.yCm)} cm from the top.`
-            : 'Select a sticker to turn it, change its layer or see where to stick it.'}
-        </p>
+        <p className="selected-facts jt-muted jt-num">{facts()}</p>
       </div>
+      {spot && <SpotControls key={spot.id} spot={spot} />}
       {sticker && placement && (
         <div className="selected-controls">
           <Slider
@@ -50,13 +68,22 @@ export function SelectedSticker({ onEdit }: { onEdit: (id: string) => void }) {
             value={placement.angle}
             formatValue={(value) => `${value}°`}
             onValueChange={(angle) =>
-              setDraft(
-                replacePlacement(onLid, { ...placement, angle: angle === 180 ? -180 : angle }),
-              )
+              setDraft({
+                placements: replacePlacement(onLid, {
+                  ...placement,
+                  angle: angle === 180 ? -180 : angle,
+                }),
+              })
             }
-            onValueCommit={() => commitDraft(sticker.id)}
+            onValueCommit={() => void commitDraft(sticker.id)}
           />
           <div className="selected-actions">
+            <Button
+              size="sm"
+              onClick={() => (placement.pinned ? unpin(sticker.id) : void pin(sticker.id))}
+            >
+              {placement.pinned ? 'Unpin' : 'Pin here'}
+            </Button>
             <Button size="sm" onClick={() => bringToFront(sticker.id)}>
               To front
             </Button>

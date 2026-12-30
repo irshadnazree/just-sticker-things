@@ -14,7 +14,7 @@ const SAVE_PROBLEMS: Record<SaveProblem, string> = {
 
 function useSummary(): string {
   const total = usePlanner((state) => state.stickers.length)
-  const onLid = usePlanner((state) => state.history.present.length)
+  const onLid = usePlanner((state) => state.history.present.placements.length)
   return total === 0 ? 'No stickers yet.' : `${onLid} on the lid, ${total - onLid} in the tray.`
 }
 

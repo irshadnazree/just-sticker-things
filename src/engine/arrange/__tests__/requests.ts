@@ -20,6 +20,9 @@ export const mixed = (count: number): Map<string, Silhouette> =>
 
 export const request = (change: Partial<ArrangeRequest> = {}): ArrangeRequest => ({
   silhouettes: mixed(32),
+  current: [],
+  gentle: false,
+  groupOf: new Map(),
   keepClear: [],
   minShowing: 0.75,
   maxTilt: 15,

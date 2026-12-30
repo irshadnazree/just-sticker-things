@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_SETTINGS } from '../model.ts'
+import { DEFAULT_SETTINGS, LID, NOTHING_ON_LID } from '../model.ts'
 import {
   NewerDataError,
   SCHEMA_VERSION,
@@ -21,6 +21,7 @@ describe('parseSticker', () => {
       widthCm: 4,
       heightCm: 3,
       cutout,
+      groupId: null,
     })
   })
 
@@ -50,7 +51,8 @@ describe('parseLayout', () => {
 
   it('is empty when nothing is stored', () => {
     expect(parseLayout(undefined, new Set())).toEqual({
-      placements: [],
+      ...NOTHING_ON_LID,
+      groups: [],
       settings: DEFAULT_SETTINGS,
     })
   })
@@ -62,7 +64,19 @@ describe('parseLayout', () => {
       maxTilt: 15,
       keepLogoClear: true,
       useCount: 32,
+      keepGroupsTogether: true,
+      pinOnDrop: true,
     })
+  })
+
+  it('drops broken empty spots and groups, and keeps spots on the lid', () => {
+    const good = { id: 'a', xCm: 30, yCm: 1, widthCm: 6, heightCm: 5 }
+    const layout = parseLayout(
+      { emptySpots: [good, { ...good, id: 'b', widthCm: -1 }, 7], groups: [{ id: 'g' }, null] },
+      new Set(),
+    )
+    expect(layout.emptySpots).toEqual([{ ...good, xCm: LID.widthCm - 6 }])
+    expect(layout.groups).toEqual([])
   })
 
   it('refuses data from a newer version', () => {
@@ -71,7 +85,14 @@ describe('parseLayout', () => {
 })
 
 it('sorts by the stored order, with unlisted stickers last', () => {
-  const stickers = ['a', 'b', 'c'].map((id) => ({ id, name: id, widthCm: 1, heightCm: 1, cutout }))
+  const stickers = ['a', 'b', 'c'].map((id) => ({
+    id,
+    name: id,
+    widthCm: 1,
+    heightCm: 1,
+    cutout,
+    groupId: null,
+  }))
   const sorted = inStoredOrder(stickers, { stickerOrder: ['c', 'a'] })
   expect(sorted.map(({ id }) => id)).toEqual(['c', 'a', 'b'])
 })

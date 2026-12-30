@@ -4,6 +4,7 @@ import {
   Button,
   MinusIcon,
   PlusIcon,
+  RectangleIcon,
 } from '@irshadnazree/just-things-ui'
 
 import { usePlanner } from './store.ts'
@@ -14,17 +15,43 @@ export function StageToolbar() {
   const canRedo = usePlanner((state) => state.arranging === null && state.history.future.length > 0)
   const view = usePlanner((state) => state.view)
   const viewport = usePlanner((state) => state.viewport)
-  const { undo, redo, setView } = usePlanner.getState()
+  const addingSpot = usePlanner((state) => state.addingSpot)
+  const isArranging = usePlanner((state) => state.arranging !== null)
+  const { undo, redo, setView, setAddingSpot } = usePlanner.getState()
 
   return (
     <div className="stage-toolbar" role="toolbar" aria-label="Lid">
-      <Button size="sm" variant="ghost" disabled={!canUndo} title="Undo (⌘Z)" onClick={undo}>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={!canUndo}
+        aria-label="Undo"
+        title="Undo (⌘Z)"
+        onClick={undo}
+      >
         <ArrowUUpLeftIcon />
-        Undo
+        <span className="toolbar-word">Undo</span>
       </Button>
-      <Button size="sm" variant="ghost" disabled={!canRedo} title="Redo (⇧⌘Z)" onClick={redo}>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={!canRedo}
+        aria-label="Redo"
+        title="Redo (⇧⌘Z)"
+        onClick={redo}
+      >
         <ArrowUUpRightIcon />
-        Redo
+        <span className="toolbar-word">Redo</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={isArranging}
+        title="Keep a part of the lid free of stickers"
+        onClick={() => setAddingSpot(!addingSpot)}
+      >
+        <RectangleIcon />
+        {addingSpot ? 'Cancel' : 'Empty spot'}
       </Button>
       <span className="spacer" />
       <Button

@@ -1,6 +1,7 @@
+import { formatCm } from '../../shared/lib/format-cm.ts'
 import { clamp, toRadians } from '../../shared/lib/geometry.ts'
 import type { Point, SizeCm } from '../../shared/lib/geometry.ts'
-import type { Placement } from '../../shared/lib/model.ts'
+import type { EmptySpot, Placement } from '../../shared/lib/model.ts'
 import { withPlacement } from '../../shared/lib/paint-lid.ts'
 import type { Paint } from '../../shared/lib/paint-lid.ts'
 import { toLid } from './view.ts'
@@ -14,6 +15,14 @@ const OUTLINE_PX = 2
 const SELECTED = '#c5e98a'
 const BURIED = '#ff5a4d'
 const SELECTED_INK = '#1e1a41'
+const PIN = '#e0301e'
+const PIN_EDGE = '#ffffff'
+const PIN_RADIUS_PX = 5
+const PIN_RADIUS_CM = 0.28
+const SPOT_FILL = 'rgb(255 255 255 / 0.14)'
+const SPOT_EDGE = 'rgb(255 255 255 / 0.85)'
+const SPOT_RADIUS_CM = 0.35
+const SPOT_TEXT_PX = 13
 
 /** Where the turning handle sits: above the sticker, or below it when there is no room above. */
 export function handlePoint(
@@ -56,6 +65,16 @@ export function paintBuried(
   })
 }
 
+function paintHandle(paint: Paint, { x, y }: Point, scale: number) {
+  paint.fillStyle = SELECTED
+  paint.strokeStyle = SELECTED_INK
+  paint.lineWidth = OUTLINE_PX / scale
+  paint.beginPath()
+  paint.arc(x, y, HANDLE_RADIUS_PX / scale, 0, Math.PI * 2)
+  paint.fill()
+  paint.stroke()
+}
+
 export function paintSelection(
   paint: Paint,
   placement: Placement,
@@ -68,10 +87,54 @@ export function paintSelection(
   withPlacement(paint, placement, () => {
     paint.strokeRect(-size.widthCm / 2, -size.heightCm / 2, size.widthCm, size.heightCm)
   })
-  paint.fillStyle = SELECTED
-  paint.strokeStyle = SELECTED_INK
+  paintHandle(paint, handle, scale)
+}
+
+/** Marks a sticker that stays where it is. */
+export function paintPin(paint: Paint, { xCm, yCm }: Placement, { scale }: Projection) {
+  const radius = Math.max(PIN_RADIUS_CM, PIN_RADIUS_PX / scale)
+  paint.fillStyle = PIN
+  paint.strokeStyle = PIN_EDGE
+  paint.lineWidth = radius * 0.3
   paint.beginPath()
-  paint.arc(handle.x, handle.y, HANDLE_RADIUS_PX / scale, 0, Math.PI * 2)
+  paint.arc(xCm, yCm, radius, 0, Math.PI * 2)
   paint.fill()
   paint.stroke()
+}
+
+export const spotCorner = ({ xCm, yCm, widthCm, heightCm }: EmptySpot): Point => ({
+  x: xCm + widthCm,
+  y: yCm + heightCm,
+})
+
+/** Outlines an empty spot with its size, and a corner to resize it by when it is selected. */
+export function paintSpot(
+  paint: Paint,
+  spot: EmptySpot,
+  isSelected: boolean,
+  { scale }: Projection,
+) {
+  const { xCm, yCm, widthCm, heightCm } = spot
+  paint.save()
+  paint.fillStyle = SPOT_FILL
+  paint.strokeStyle = isSelected ? SELECTED : SPOT_EDGE
+  paint.lineWidth = OUTLINE_PX / scale
+  paint.setLineDash([8 / scale, 6 / scale])
+  paint.beginPath()
+  paint.roundRect(xCm, yCm, widthCm, heightCm, SPOT_RADIUS_CM)
+  paint.fill()
+  paint.stroke()
+  paint.fillStyle = PIN_EDGE
+  paint.font = `600 ${Math.min(SPOT_TEXT_PX / scale, widthCm / 5.5)}px system-ui, sans-serif`
+  paint.textAlign = 'center'
+  paint.textBaseline = 'middle'
+  paint.fillText(
+    `${formatCm(widthCm)} × ${formatCm(heightCm)}`,
+    xCm + widthCm / 2,
+    yCm + heightCm / 2,
+  )
+  paint.restore()
+  if (isSelected) {
+    paintHandle(paint, spotCorner(spot), scale)
+  }
 }

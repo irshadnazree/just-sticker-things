@@ -1,4 +1,5 @@
-import type { Lid, Placement } from './model.ts'
+import { MIN_SPOT_CM } from './model.ts'
+import type { Lid, Placement, Rect } from './model.ts'
 
 export interface Point {
   readonly x: number
@@ -54,5 +55,18 @@ export function keepOnLid(placement: Placement, size: SizeCm, lid: Lid): Placeme
     ...placement,
     xCm: clampAxis(placement.xCm, box.widthCm, lid.widthCm),
     yCm: clampAxis(placement.yCm, box.heightCm, lid.heightCm),
+  }
+}
+
+/** Makes an empty spot big enough to use, and moves it the shortest way inside the lid. */
+export function keepSpotOnLid<T extends Rect>(spot: T, lid: Lid): T {
+  const widthCm = clamp(spot.widthCm, MIN_SPOT_CM, lid.widthCm)
+  const heightCm = clamp(spot.heightCm, MIN_SPOT_CM, lid.heightCm)
+  return {
+    ...spot,
+    widthCm,
+    heightCm,
+    xCm: clamp(spot.xCm, 0, lid.widthCm - widthCm),
+    yCm: clamp(spot.yCm, 0, lid.heightCm - heightCm),
   }
 }
