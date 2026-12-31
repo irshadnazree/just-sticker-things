@@ -2,16 +2,20 @@ import { CanvasTexture, MeshStandardMaterial, SRGBColorSpace } from 'three'
 
 import { createSurface } from '../../shared/lib/canvas.ts'
 import type { Lid, Sticker } from '../../shared/lib/model.ts'
-import { paintLogo, paintSticker } from '../../shared/lib/paint-lid.ts'
+import { fillLogo, paintSticker } from '../../shared/lib/paint-lid.ts'
 import type { Paint } from '../../shared/lib/paint-lid.ts'
 import type { Placements } from '../../shared/lib/placements.ts'
 import type { StickerArt } from '../../shared/lib/sticker-art.ts'
+import { METAL } from './metal.ts'
 
 const COLOR_WIDTH_PX = 2560
 const RELIEF_WIDTH_PX = 1280
-const LID_COLOR = '#38383c'
+const LOGO_COLOR = '#38383d'
 // WARNING: three reads roughness from green and metalness from blue.
-const METAL_FINISH = 'rgb(0 122 217)'
+const finishOf = ({ roughness, metalness }: { roughness: number; metalness: number }) =>
+  `rgb(0 ${Math.round(roughness * 255)} ${Math.round(metalness * 255)})`
+const METAL_FINISH = finishOf(METAL)
+const LOGO_FINISH = finishOf({ roughness: 0.2, metalness: 1 })
 const STICKER_FINISH = 'rgb(0 105 0)'
 const STICKER_THICKNESS = 'rgb(50 50 50)'
 
@@ -84,10 +88,11 @@ export function createLidSkin(lid: Lid, limits: { textureSize: number; anisotrop
   return {
     material,
     paint(look: LidLook) {
-      fill(color.context, LID_COLOR)
+      fill(color.context, METAL.color)
       fill(finish.context, METAL_FINISH)
       fill(relief.context, '#000')
-      paintLogo(color.context, lid.logo)
+      fillLogo(color.context, lid.logo, LOGO_COLOR)
+      fillLogo(finish.context, lid.logo, LOGO_FINISH)
       relief.context.globalCompositeOperation = 'lighter'
       for (const { placement, sticker, art } of placedArt(look)) {
         const tinted = stencil(art, sticker, finish.scale)

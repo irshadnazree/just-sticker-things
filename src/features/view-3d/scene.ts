@@ -1,14 +1,17 @@
-import { PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+import { NeutralToneMapping, PerspectiveCamera, Scene, VSMShadowMap, WebGLRenderer } from 'three'
+import type { Group } from 'three'
 
 import { LID } from '../../shared/lib/model.ts'
-import { createLaptop } from './laptop.ts'
+import { dressLaptop } from './laptop.ts'
 import { createLidSkin } from './lid-skin.ts'
 import type { LidLook } from './lid-skin.ts'
 import { STICKER_SIDE, cameraAt, turnOrbit, zoomOrbit } from './orbit.ts'
 import type { Orbit } from './orbit.ts'
 import { createStudio, renderRoom } from './studio.ts'
 
-const MAX_DENSITY = 2
+export { loadLaptop } from './laptop.ts'
+
+const DENSITY = 2
 
 export interface LaptopScene {
   readonly paint: (look: LidLook) => void
@@ -25,25 +28,27 @@ export interface LaptopScene {
 /**
  * Fills `host` with a 3D laptop. Draws only when something changes.
  *
+ * @param laptop - From `loadLaptop`. The scene changes it, so load one for every scene.
  * @param onLost - Called when the browser takes the graphics away. The scene stays blank after that.
  * @throws When WebGL is unavailable.
  */
-export function createScene(host: HTMLElement, onLost: () => void): LaptopScene {
+export function createScene(host: HTMLElement, laptop: Group, onLost: () => void): LaptopScene {
   const canvas = document.createElement('canvas')
   canvas.className = 'lid-canvas'
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   host.append(canvas)
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = PCFShadowMap
+  renderer.shadowMap.type = VSMShadowMap
+  renderer.toneMapping = NeutralToneMapping
   renderer.shadowMap.autoUpdate = false
 
   const anisotropy = renderer.capabilities.getMaxAnisotropy()
   const skin = createLidSkin(LID, { textureSize: renderer.capabilities.maxTextureSize, anisotropy })
-  const { laptop, openLid } = createLaptop(LID, skin.material, anisotropy)
+  const openLid = dressLaptop(laptop, LID, skin.material, anisotropy)
   const room = renderRoom(renderer)
   const scene = new Scene()
   scene.environment = room.texture
-  scene.add(createStudio(), laptop)
+  scene.add(createStudio(LID), laptop)
   const camera = new PerspectiveCamera(32, 1.5, 5, 300)
 
   let orbit = STICKER_SIDE.orbit
@@ -58,7 +63,7 @@ export function createScene(host: HTMLElement, onLost: () => void): LaptopScene 
     if (!clientWidth || !clientHeight) {
       return
     }
-    renderer.setPixelRatio(Math.min(MAX_DENSITY, window.devicePixelRatio || 1))
+    renderer.setPixelRatio(DENSITY)
     renderer.setSize(clientWidth, clientHeight, false)
     camera.aspect = clientWidth / clientHeight
     camera.updateProjectionMatrix()

@@ -26,6 +26,11 @@ const PROBLEMS: Record<Problem, string> = {
   lost: 'The browser stopped the 3D view to free up memory. Your layout is fine.',
 }
 
+async function loadScene() {
+  const { createScene, loadLaptop } = await import('./scene.ts')
+  return { createScene, laptop: await loadLaptop() }
+}
+
 function use3dScene() {
   const host = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<LaptopScene | null>(null)
@@ -37,7 +42,7 @@ function use3dScene() {
     let isGone = false
     let stop = () => {}
     const start = async () => {
-      const loaded = await import('./scene.ts').catch(() => null)
+      const loaded = await loadScene().catch(() => null)
       if (isGone || !element) {
         return
       }
@@ -46,7 +51,7 @@ function use3dScene() {
         return
       }
       try {
-        const created = loaded.createScene(element, () => setProblem('lost'))
+        const created = loaded.createScene(element, loaded.laptop, () => setProblem('lost'))
         const ignoreGestures = followGestures(element, created)
         stop = () => {
           ignoreGestures()

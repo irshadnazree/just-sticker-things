@@ -25,7 +25,7 @@ These were not discussed. Change any before approving.
 
 1. At most 32 stickers on the lid (the reference engine tracks one bit per sticker). The tray has no limit.
 2. **Take off** returns a sticker to the tray. Deleting it from the tray removes it for good, after a confirmation.
-3. The app draws the lid and marks where the logo is, without Apple's logo artwork.
+3. The app draws the lid and shows Apple's logo where it really is.
 4. Original photos are dropped after review; only cutouts are stored.
 5. On desktop, stickers are uploaded from the left card and the empty lid shows from the start. On phones, the work area offers the upload until there are stickers; after that, **Add stickers** sits on the tray. Files can be dropped anywhere.
 

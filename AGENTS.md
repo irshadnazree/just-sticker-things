@@ -16,10 +16,12 @@ Dependencies go one way: `features` may import `engine` and `shared`, `engine` m
 - Installing the kit needs `NODE_AUTH_TOKEN` with `read:packages`.
 - `404.html` and `index.html` share `src/main.tsx`, which picks the view from the path.
 - Stickers and the layout live in IndexedDB, read and checked in `src/shared/lib/schema.ts`. Data from a newer `SCHEMA_VERSION` opens as an error and is never written over.
-- `three` is only imported from `src/features/view-3d/scene.ts` and what it imports, and that file is loaded with `import()`. Keep it out of the main bundle.
-- The logo on the lid is a plain marker, not Apple's artwork.
+- In the app, `three` is only imported from `src/features/view-3d/scene.ts` and what it imports, and that file is loaded with `import()`. Keep it out of the main bundle.
+- The 3D laptop is a `.glb` file in the R2 bucket `just-sticker-things-models`. `worker/index.ts` serves it at `/models/`, and the dev server reads the same bucket, so `bun run dev` needs a `cf` login.
+- `tools/laptop-model/` makes that file and isn't shipped. After changing it: open `/tools/laptop-model/index.html` on the dev server to download the `.glb`, run `gzip -9n` on it, upload it with `cf r2 objects put <name>.glb.gz --bucket-name just-sticker-things-models --file <file>`, then set `MODEL_URL` in `src/features/view-3d/laptop.ts`. The name holds a hash because browsers keep the file for a year; leave old files for the version that is live.
+- The lid shows Apple's logo, drawn by `fillLogo` in `src/shared/lib/paint-lid.ts`.
 - Unit tests run in Vitest without a browser (`bun run test`). Canvas and pointer behaviour is checked in a real browser.
 
 ## Deploy
 
-Cloudflare static-assets Worker, deployed with `cf`. Served at `sticker.ruxera.com`.
+Cloudflare Worker with static assets, deployed with `cf`. Served at `sticker.ruxera.com`.

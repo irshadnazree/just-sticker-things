@@ -6,11 +6,15 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), cloudflare()],
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        notFound: resolve(import.meta.dirname, '404.html'),
+  environments: {
+    client: {
+      build: {
+        rollupOptions: {
+          input: {
+            main: resolve(import.meta.dirname, 'index.html'),
+            notFound: resolve(import.meta.dirname, '404.html'),
+          },
+        },
       },
     },
   },
