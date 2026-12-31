@@ -88,8 +88,12 @@ function useStageSlide() {
     const moved = top === null || lastTop.current === null ? 0 : lastTop.current - top
     lastTop.current = top
     if (moved !== 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const underToolbar = Math.max(0, -moved)
       stage.current?.animate(
-        { transform: [`translateY(${moved}px)`, 'none'] },
+        {
+          transform: [`translateY(${moved}px)`, 'translateY(0)'],
+          clipPath: [`inset(${underToolbar}px -100vw -100vh)`, 'inset(0 -100vw -100vh)'],
+        },
         { duration: 240, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
       )
     }
