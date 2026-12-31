@@ -117,7 +117,11 @@ export function Tray({ addButton, gestures, onEdit, onDelete }: TrayProps) {
       {waiting.length > 0 ? (
         <ul className="tray-list">{waiting.map(tile)}</ul>
       ) : (
-        <p className="tray-empty jt-muted">Every sticker is on the lid.</p>
+        <p className="tray-empty jt-muted">
+          {stickers.length > 0
+            ? 'Every sticker is on the lid.'
+            : 'Stickers you add wait here until you put them on the lid.'}
+        </p>
       )}
     </section>
   )

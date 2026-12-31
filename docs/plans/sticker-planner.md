@@ -27,15 +27,16 @@ These were not discussed. Change any before approving.
 2. **Take off** returns a sticker to the tray. Deleting it from the tray removes it for good, after a confirmation.
 3. The app draws the lid and marks where the logo is, without Apple's logo artwork.
 4. Original photos are dropped after review; only cutouts are stored.
-5. With no stickers yet, the work area is the drop target, as in `image-things`. After that, **Add stickers** sits on the tray.
+5. On desktop, stickers are uploaded from the left card and the empty lid shows from the start. On phones, the work area offers the upload until there are stickers; after that, **Add stickers** sits on the tray. Files can be dropped anywhere.
 
 ## Screen
 
 | Area | Desktop | Phone (≤720px) |
 | --- | --- | --- |
-| Settings | Left card, 360px | Right-hand sheet |
+| Settings: device, upload, arranging, in that order | Left card, 360px | Right-hand sheet, without upload |
 | Auto-arrange and status | Bottom of the card | Bar stuck to the bottom |
-| Lid, undo, redo, zoom, 3D | Top of the work area | Same order, scrolling |
+| Undo, redo and every view control (flat or 3D, look from, lid, rotate, zoom, fit) | Bar above the lid | Same, on two rows in 3D |
+| Lid | Top of the work area | Same order, scrolling |
 | Selected sticker controls | Below the lid | Below the lid |
 | Tray | Bottom of the work area | Below the controls |
 

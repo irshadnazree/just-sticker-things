@@ -19,6 +19,7 @@ export interface Orbit {
 /** One way to look at the laptop, with its lid opened this many degrees. */
 export interface LaptopView {
   readonly label: string
+  readonly title: string
   readonly orbit: Orbit
   readonly lidAngle: number
 }
@@ -26,7 +27,8 @@ export interface LaptopView {
 export const LID_ANGLE_MAX = 130
 
 export const STICKER_SIDE: LaptopView = {
-  label: 'Sticker side',
+  label: 'Stickers',
+  title: 'See the sticker side',
   orbit: { yaw: 0.55, pitch: 0.32, distanceCm: 62 },
   lidAngle: 108,
 }
@@ -34,12 +36,20 @@ export const STICKER_SIDE: LaptopView = {
 export const LAPTOP_VIEWS: ReadonlyArray<LaptopView> = [
   STICKER_SIDE,
   {
-    label: 'Closed, from above',
+    label: 'Top',
+    title: 'See the closed lid from above',
     orbit: { yaw: 0, pitch: 1.35, distanceCm: 54 },
     lidAngle: 0,
   },
   {
-    label: 'Your side',
+    label: 'Side',
+    title: 'See the laptop from its side',
+    orbit: { yaw: Math.PI / 2, pitch: 0.12, distanceCm: 80 },
+    lidAngle: 108,
+  },
+  {
+    label: 'Screen',
+    title: 'See the side you sit at',
     orbit: { yaw: Math.PI - 0.5, pitch: 0.5, distanceCm: 90 },
     lidAngle: 108,
   },

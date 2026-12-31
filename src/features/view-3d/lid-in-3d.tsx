@@ -1,10 +1,21 @@
-import { Button, Loader, Slider } from '@irshadnazree/just-things-ui'
+import {
+  ArrowClockwiseIcon,
+  Button,
+  Loader,
+  MinusIcon,
+  PlusIcon,
+  Slider,
+} from '@irshadnazree/just-things-ui'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import type { LidLook } from './lid-skin.ts'
 import { followGestures } from './orbit-gestures.ts'
 import { LAPTOP_VIEWS, LID_ANGLE_MAX, STICKER_SIDE } from './orbit.ts'
 import type { LaptopScene } from './scene.ts'
+
+const TURN_STEP = Math.PI / 12
+const ZOOM_STEP = 1.2
 
 type Problem = 'not-loaded' | 'no-webgl' | 'lost'
 
@@ -62,12 +73,113 @@ function use3dScene() {
 }
 
 interface LidIn3dProps extends LidLook {
+  /** Where the view controls are shown, or `null` while that place isn't on the page yet. */
+  controlsSlot: Element | null
   /** Calls the listener whenever another sticker's picture is ready, and returns how to stop. */
   onArtReady: (listener: () => void) => () => void
 }
 
+interface ViewControlsProps {
+  scene: LaptopScene | null
+  lidAngle: number
+  onLidAngleChange: (degrees: number) => void
+}
+
+function ViewControls({ scene, lidAngle, onLidAngleChange }: ViewControlsProps) {
+  const isOff = scene === null
+  return (
+    <>
+      <div className="toolbar-group" role="group" aria-label="Look from">
+        {LAPTOP_VIEWS.map((view) => (
+          <Button
+            key={view.label}
+            size="sm"
+            variant="ghost"
+            title={view.title}
+            disabled={isOff}
+            onClick={() => {
+              scene?.look(view.orbit)
+              onLidAngleChange(view.lidAngle)
+            }}
+          >
+            {view.label}
+          </Button>
+        ))}
+      </div>
+      <div className="toolbar-group toolbar-lid">
+        <span aria-hidden="true">Lid</span>
+        <Slider
+          aria-label="Lid"
+          showValue={false}
+          min={0}
+          max={LID_ANGLE_MAX}
+          step={1}
+          disabled={isOff}
+          value={lidAngle}
+          formatValue={(value) => (value === 0 ? 'Closed' : `${value}° open`)}
+          onValueChange={onLidAngleChange}
+        />
+      </div>
+      <div className="toolbar-group">
+        <Button
+          iconOnly
+          size="sm"
+          variant="ghost"
+          className="is-mirrored"
+          aria-label="Rotate left"
+          title="Rotate left (←)"
+          disabled={isOff}
+          onClick={() => scene?.turn(TURN_STEP, 0)}
+        >
+          <ArrowClockwiseIcon />
+        </Button>
+        <Button
+          iconOnly
+          size="sm"
+          variant="ghost"
+          aria-label="Rotate right"
+          title="Rotate right (→)"
+          disabled={isOff}
+          onClick={() => scene?.turn(-TURN_STEP, 0)}
+        >
+          <ArrowClockwiseIcon />
+        </Button>
+        <Button
+          iconOnly
+          size="sm"
+          variant="ghost"
+          aria-label="Zoom out"
+          title="Zoom out (−)"
+          disabled={isOff}
+          onClick={() => scene?.zoom(ZOOM_STEP)}
+        >
+          <MinusIcon />
+        </Button>
+        <Button
+          iconOnly
+          size="sm"
+          variant="ghost"
+          aria-label="Zoom in"
+          title="Zoom in (+)"
+          disabled={isOff}
+          onClick={() => scene?.zoom(1 / ZOOM_STEP)}
+        >
+          <PlusIcon />
+        </Button>
+      </div>
+    </>
+  )
+}
+
 /** The laptop with its stickers in 3D, and the controls to look around it. */
-export function LidIn3d({ placements, stickers, paintOver, artOf, onArtReady }: LidIn3dProps) {
+export function LidIn3d({
+  controlsSlot,
+  placements,
+  stickers,
+  paintOver,
+  artOf,
+  onArtReady,
+}: LidIn3dProps) {
   const [lidAngle, setLidAngle] = useState(STICKER_SIDE.lidAngle)
   const { host, scene, problem, retry } = use3dScene()
 
@@ -96,6 +208,15 @@ export function LidIn3d({ placements, stickers, paintOver, artOf, onArtReady }: 
   const count = placements.length
   return (
     <>
+      {controlsSlot &&
+        createPortal(
+          <ViewControls
+            scene={problem ? null : scene}
+            lidAngle={lidAngle}
+            onLidAngleChange={setLidAngle}
+          />,
+          controlsSlot,
+        )}
       <div className="lid-stage stage-3d">
         <div
           ref={host}
@@ -114,33 +235,6 @@ export function LidIn3d({ placements, stickers, paintOver, artOf, onArtReady }: 
           !scene && <Loader label="Opening the 3D view" variant="overlay" />
         )}
       </div>
-      <section className="selected" aria-label="3D view">
-        <Slider
-          label="Lid"
-          min={0}
-          max={LID_ANGLE_MAX}
-          step={1}
-          disabled={!scene || problem !== null}
-          value={lidAngle}
-          formatValue={(value) => (value === 0 ? 'Closed' : `${value}° open`)}
-          onValueChange={setLidAngle}
-        />
-        <div className="selected-actions">
-          {LAPTOP_VIEWS.map((view) => (
-            <Button
-              key={view.label}
-              size="sm"
-              disabled={!scene || problem !== null}
-              onClick={() => {
-                scene?.look(view.orbit)
-                setLidAngle(view.lidAngle)
-              }}
-            >
-              {view.label}
-            </Button>
-          ))}
-        </div>
-      </section>
     </>
   )
 }

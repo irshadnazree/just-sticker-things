@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { SettingsDock } from '../../shared/components/settings-dock.tsx'
+import { useIsPhone } from '../../shared/components/use-media-query.ts'
 import { art } from './art.ts'
 import type { LidGestures } from './gestures.ts'
 import { LidStage } from './lid-stage.tsx'
@@ -16,12 +17,14 @@ import type { PlannerState } from './store.ts'
 import { Tray } from './tray.tsx'
 
 interface PlannerPageProps {
-  /** Sits on the tray once there are stickers. */
+  /** Sits in the settings card on wide screens. */
+  uploadArea: ReactNode
+  /** Sits on the tray on phones, where the settings are out of sight. */
   addButton: ReactNode
-  /** Fills the work area until there are stickers. */
+  /** Fills the work area on phones until there are stickers. */
   emptyState: ReactNode
-  /** Takes the place of the flat lid while the person looks in 3D. */
-  view3d: ReactNode
+  /** Takes the place of the flat lid in 3D. Its controls go in `controlsSlot`, on the toolbar. */
+  view3d: (controlsSlot: Element | null) => ReactNode
 }
 
 function useArtOnLid() {
@@ -63,11 +66,13 @@ function useUndoKeys() {
   }, [])
 }
 
-export function PlannerPage({ addButton, emptyState, view3d }: PlannerPageProps) {
+export function PlannerPage({ uploadArea, addButton, emptyState, view3d }: PlannerPageProps) {
+  const isPhone = useIsPhone()
   const phase = usePlanner((state) => state.phase)
   const stickers = usePlanner((state) => state.stickers)
   const settingsOpen = usePlanner((state) => state.settingsOpen)
   const [gestures, setGestures] = useState<LidGestures | null>(null)
+  const [controlsSlot, setControlsSlot] = useState<Element | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const in3d = usePlanner((state) => state.in3d)
@@ -88,14 +93,14 @@ export function PlannerPage({ addButton, emptyState, view3d }: PlannerPageProps)
         </div>
       )
     }
-    if (stickers.length === 0) {
+    if (isPhone && stickers.length === 0) {
       return <div className="empty">{emptyState}</div>
     }
     return (
       <Surface padding="none" className="workspace">
-        <StageToolbar />
+        <StageToolbar slotFor3d={setControlsSlot} />
         {in3d ? (
-          view3d
+          view3d(controlsSlot)
         ) : (
           <>
             <LidStage onGestures={setGestures} />
@@ -103,7 +108,7 @@ export function PlannerPage({ addButton, emptyState, view3d }: PlannerPageProps)
           </>
         )}
         <Tray
-          addButton={addButton}
+          addButton={isPhone ? addButton : null}
           gestures={gestures}
           onEdit={setEditing}
           onDelete={setDeleting}
@@ -119,7 +124,7 @@ export function PlannerPage({ addButton, emptyState, view3d }: PlannerPageProps)
         onOpenChange={usePlanner.getState().setSettingsOpen}
         footer={<StatusBar />}
       >
-        <SettingsPanel />
+        <SettingsPanel uploadArea={isPhone ? null : uploadArea} />
       </SettingsDock>
       <main className="main">{workArea()}</main>
       <EditStickerDialog

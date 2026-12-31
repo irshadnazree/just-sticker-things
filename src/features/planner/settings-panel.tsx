@@ -1,5 +1,6 @@
-import { Button, Kbd, SegmentedControl, Slider, Switch } from '@irshadnazree/just-things-ui'
+import { Button, Kbd, SegmentedControl, Select, Slider, Switch } from '@irshadnazree/just-things-ui'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { Section } from '../../shared/components/section.tsx'
 import { formatCm } from '../../shared/lib/format-cm.ts'
@@ -24,11 +25,25 @@ const TILTS = [
   { value: 40, label: 'Wild' },
 ] as const
 
+const DEVICES = [{ value: LID.name, label: LID.name }]
+
+function DeviceSection() {
+  return (
+    <Section title="Device">
+      <Select aria-label="Device" items={DEVICES} value={LID.name} />
+      <p className="note jt-muted jt-num">
+        Lid: {formatCm(LID.widthCm)} × {formatCm(LID.heightCm)} cm
+      </p>
+    </Section>
+  )
+}
+
 function ArrangeSection() {
   const settings = usePlanner((state) => state.settings)
   const stickerCount = usePlanner((state) => state.stickers.length)
   const isLocked = usePlanner((state) => state.arranging !== null)
-  const { setSettings } = usePlanner.getState()
+  const isLidEmpty = usePlanner((state) => state.history.present.placements.length === 0)
+  const { setSettings, rearrange, takeAllOff } = usePlanner.getState()
   const [minShowing, setMinShowing] = useState(settings.minShowing)
   const most = Math.min(MAX_ON_LID, stickerCount)
   const useCount = Math.min(settings.useCount, most)
@@ -76,6 +91,12 @@ function ArrangeSection() {
         checked={settings.keepLogoClear}
         onCheckedChange={(keepLogoClear) => setSettings({ keepLogoClear })}
       />
+      <Button disabled={isLocked || isLidEmpty} onClick={() => void rearrange()}>
+        {"Re-arrange only what's on"}
+      </Button>
+      <Button disabled={isLocked || isLidEmpty} onClick={takeAllOff}>
+        Take all off
+      </Button>
     </Section>
   )
 }
@@ -188,32 +209,21 @@ function StickSection() {
   )
 }
 
-export function SettingsPanel() {
+interface SettingsPanelProps {
+  /** Where stickers are added, or `null` when the page offers that elsewhere. */
+  uploadArea: ReactNode
+}
+
+export function SettingsPanel({ uploadArea }: SettingsPanelProps) {
   const phase = usePlanner((state) => state.phase)
   const in3d = usePlanner((state) => state.in3d)
-  const isEmpty = usePlanner(
-    (state) => state.history.present.placements.length === 0 || state.arranging !== null,
-  )
   return (
     <>
+      <DeviceSection />
+      {uploadArea && <Section title="Stickers">{uploadArea}</Section>}
       <ArrangeSection key={phase} />
       <PinSection />
       <GroupSection />
-      <Section title="Lid">
-        <p className="note">
-          {LID.name}
-          <br />
-          <span className="jt-muted jt-num">
-            {formatCm(LID.widthCm)} × {formatCm(LID.heightCm)} cm
-          </span>
-        </p>
-        <Button disabled={isEmpty} onClick={() => void usePlanner.getState().rearrange()}>
-          {"Re-arrange only what's on"}
-        </Button>
-        <Button disabled={isEmpty} onClick={() => usePlanner.getState().takeAllOff()}>
-          Take all off
-        </Button>
-      </Section>
       <StickSection />
       {!in3d && (
         <div className="for-pointer">

@@ -116,6 +116,7 @@ p {
 }
 
 .workspace {
+  container: workspace / inline-size;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -157,6 +158,30 @@ p {
 }
 
 /* ---------- settings ---------- */
+
+.upload-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--jt-space-1);
+  width: 100%;
+  padding: var(--jt-space-5) var(--jt-space-3);
+  border: 1px dashed var(--jt-line-strong);
+  border-radius: var(--jt-radius-control-base);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.upload-title {
+  font-weight: var(--jt-weight-semibold);
+}
+@media (hover: hover) {
+  .upload-area:hover {
+    border-color: var(--jt-accent);
+  }
+}
 
 .settings {
   flex: 1;
@@ -319,10 +344,51 @@ p {
   padding: var(--jt-space-2) var(--jt-space-3);
 }
 .stage-toolbar {
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--jt-line);
 }
+.toolbar-group,
+.toolbar-3d {
+  display: flex;
+  align-items: center;
+  gap: var(--jt-space-0-5);
+}
+.toolbar-3d {
+  flex-wrap: wrap;
+  gap: var(--jt-space-1) var(--jt-space-3);
+}
+.toolbar-lid {
+  gap: var(--jt-space-2);
+  width: 150px;
+  font-size: var(--jt-text-sm);
+}
+.toolbar-lid > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.toolbar-3d,
+.toolbar-zoom {
+  margin-inline-end: var(--jt-space-2);
+}
+.is-mirrored svg {
+  transform: scaleX(-1);
+}
+/* When one row is too narrow, the 3D controls take the second one. */
+@container workspace (max-width: 780px) {
+  .toolbar-3d {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+@container workspace (max-width: 460px) {
+  .toolbar-word {
+    display: none;
+  }
+  .toolbar-zoom {
+    margin-inline-end: 0;
+  }
+}
 @media (max-width: 720px) {
-  .toolbar-word,
   .toolbar-fit,
   .stage-toolbar .zoom-level {
     display: none;

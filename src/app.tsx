@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 
 import {
+  AddStickersArea,
   AddStickersButton,
   AddStickersEmpty,
   DropOverlay,
@@ -22,7 +23,7 @@ function addToPlanner(stickers: ReadonlyArray<Sticker>) {
   }
 }
 
-function PlannerIn3d() {
+function PlannerIn3d({ controlsSlot }: { controlsSlot: Element | null }) {
   const stickers = usePlanner((state) => state.stickers)
   const placements = usePlanner((state) => state.history.present.placements)
   const showNumbers = usePlanner((state) => state.showNumbers)
@@ -32,6 +33,7 @@ function PlannerIn3d() {
   )
   return (
     <LidIn3d
+      controlsSlot={controlsSlot}
       stickers={stickers}
       placements={placements}
       paintOver={showNumbers ? paintOrder : null}
@@ -46,9 +48,10 @@ export function App() {
     <div className="app">
       <SiteHeader />
       <PlannerPage
+        uploadArea={<AddStickersArea />}
         addButton={<AddStickersButton />}
         emptyState={<AddStickersEmpty />}
-        view3d={<PlannerIn3d />}
+        view3d={(controlsSlot) => <PlannerIn3d controlsSlot={controlsSlot} />}
       />
       <SizeDialog onAdd={addToPlanner} />
       <DropOverlay />

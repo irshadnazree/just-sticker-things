@@ -5,35 +5,62 @@ import {
   ImageIcon,
   PlusIcon,
   Surface,
+  UploadIcon,
 } from '@irshadnazree/just-things-ui'
 import { useEffect, useRef, useState } from 'react'
 
 import { useAddStickers } from './store.ts'
 
-export function AddStickersButton({ prominent = false }: { prominent?: boolean }) {
+function useFilePicker() {
   const input = useRef<HTMLInputElement>(null)
+  const picker = (
+    <input
+      ref={input}
+      type="file"
+      accept="image/*"
+      multiple
+      hidden
+      onChange={(event) => {
+        const files = [...(event.currentTarget.files ?? [])]
+        event.currentTarget.value = ''
+        void useAddStickers.getState().addFiles(files)
+      }}
+    />
+  )
+  return { picker, choose: () => input.current?.click() }
+}
+
+export function AddStickersButton({ prominent = false }: { prominent?: boolean }) {
+  const { picker, choose } = useFilePicker()
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        onChange={(event) => {
-          const files = [...(event.currentTarget.files ?? [])]
-          event.currentTarget.value = ''
-          void useAddStickers.getState().addFiles(files)
-        }}
-      />
+      {picker}
       <Button
         size={prominent ? 'md' : 'sm'}
         variant={prominent ? 'primary' : 'secondary'}
-        onClick={() => input.current?.click()}
+        onClick={choose}
       >
         <PlusIcon />
         Add stickers
       </Button>
+    </>
+  )
+}
+
+/** Opens the file picker. Files can be dropped on it too, because `DropOverlay` covers the page. */
+export function AddStickersArea() {
+  const { picker, choose } = useFilePicker()
+  return (
+    <>
+      {picker}
+      <button type="button" className="upload-area" onClick={choose}>
+        <UploadIcon size={24} />
+        <span className="upload-title">
+          <span className="for-pointer">Drop sticker pictures or browse</span>
+          <span className="for-touch">Add sticker pictures</span>
+        </span>
+        <span className="jt-caption jt-muted">PNG or WebP with a transparent background</span>
+      </button>
     </>
   )
 }
