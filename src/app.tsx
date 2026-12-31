@@ -12,6 +12,7 @@ import { paintNumbers } from './features/planner/overlay.ts'
 import { PlannerPage } from './features/planner/planner-page.tsx'
 import type { View3dSlots } from './features/planner/planner-page.tsx'
 import { usePlanner } from './features/planner/store.ts'
+import { project } from './features/planner/view.ts'
 import { LidIn3d } from './features/view-3d/lid-in-3d.tsx'
 import { SiteHeader } from './shared/components/site-header.tsx'
 import type { Sticker } from './shared/lib/model.ts'
@@ -28,6 +29,8 @@ function PlannerIn3d(slots: View3dSlots) {
   const stickers = usePlanner((state) => state.stickers)
   const placements = usePlanner((state) => state.history.present.placements)
   const showNumbers = usePlanner((state) => state.showNumbers)
+  const view = usePlanner((state) => state.view)
+  const viewport = usePlanner((state) => state.viewport)
   const paintOrder = useCallback(
     (paint: Paint, scale: number) => paintNumbers(paint, placements, scale),
     [placements],
@@ -35,6 +38,7 @@ function PlannerIn3d(slots: View3dSlots) {
   return (
     <LidIn3d
       {...slots}
+      lidOnStage={{ ...project(view, viewport), visibleHeight: viewport.height }}
       stickers={stickers}
       placements={placements}
       paintOver={showNumbers ? paintOrder : null}

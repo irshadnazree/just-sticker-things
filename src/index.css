@@ -466,11 +466,19 @@ p {
 }
 .stage-3d-loader {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  inset: 0 0 auto;
+  height: var(--lid-visible-height);
+  overflow: clip;
   pointer-events: none;
-  animation: show-late var(--jt-duration-fade) var(--jt-ease-out) 800ms backwards;
+  animation: show-late 400ms var(--jt-ease-out) 800ms backwards;
+}
+.loading-lid {
+  position: absolute;
+  left: var(--lid-x);
+  top: var(--lid-y);
+  width: var(--lid-width);
+  height: var(--lid-height);
+  border-radius: var(--lid-radius);
 }
 @keyframes show-late {
   from {

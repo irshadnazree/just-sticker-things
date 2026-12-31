@@ -7,10 +7,11 @@ import {
   Slider,
 } from '@irshadnazree/just-things-ui'
 import { useEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { FlatLid } from '../../shared/lib/flat-lid.ts'
+import { LID } from '../../shared/lib/model.ts'
 import type { LidLook } from './lid-skin.ts'
 import { followGestures } from './orbit-gestures.ts'
 import { LAPTOP_VIEWS, LID_ANGLE_MAX, STICKER_SIDE } from './orbit.ts'
@@ -94,7 +95,37 @@ export interface FlatHandover {
   readonly onLeft: () => void
 }
 
+interface LidOnStage {
+  /** Pixels per centimetre. */
+  readonly scale: number
+  /** Pixels from the stage's left edge to the lid's. */
+  readonly x: number
+  /** Pixels from the stage's top edge to the lid's. */
+  readonly y: number
+  /** Pixels from the stage's top edge to where a zoomed-in lid is cut off. */
+  readonly visibleHeight: number
+}
+
+function LoadingLid({ scale, x, y, visibleHeight }: LidOnStage) {
+  const place: CSSProperties & Record<`--lid-${string}`, string> = {
+    '--lid-visible-height': `${visibleHeight}px`,
+    '--lid-x': `${x}px`,
+    '--lid-y': `${y}px`,
+    '--lid-width': `${LID.widthCm * scale}px`,
+    '--lid-height': `${LID.heightCm * scale}px`,
+    '--lid-radius': `${LID.cornerRadiusCm * scale}px`,
+  }
+  return (
+    <div className="stage-3d-loader" style={place}>
+      <div className="loading-lid">
+        <Loader label="Opening the 3D view" variant="overlay" size="fill" />
+      </div>
+    </div>
+  )
+}
+
 interface LidIn3dProps extends LidLook, FlatHandover {
+  lidOnStage: LidOnStage
   /** Where the view controls are shown, or `null` while that place isn't on the page yet. */
   controlsSlot: Element | null
   /** Calls the listener whenever another sticker's picture is ready, and returns how to stop. */
@@ -252,6 +283,7 @@ export function LidIn3d({
   artOf,
   onArtReady,
   flatLid,
+  lidOnStage,
   ...handover
 }: LidIn3dProps) {
   const [lidAngle, setLidAngle] = useState(STICKER_SIDE.lidAngle)
@@ -291,6 +323,7 @@ export function LidIn3d({
   useEffect(() => scene?.openLid(lidAngle), [scene, lidAngle])
 
   const count = placements.length
+  const hasTakenOver = isShown && handover.isFlatHidden
   return (
     <>
       {controlsSlot &&
@@ -302,6 +335,7 @@ export function LidIn3d({
           />,
           controlsSlot,
         )}
+      {!problem && !hasTakenOver && !handover.isLeaving && <LoadingLid {...lidOnStage} />}
       <div
         ref={stage}
         className="stage-3d"
@@ -323,11 +357,6 @@ export function LidIn3d({
           </div>
         )}
       </div>
-      {!isShown && !handover.isLeaving && (
-        <div className="stage-3d-loader">
-          <Loader label="Opening the 3D view" variant="overlay" />
-        </div>
-      )}
     </>
   )
 }
