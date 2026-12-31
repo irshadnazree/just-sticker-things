@@ -1,9 +1,11 @@
 import { Loader, Surface } from '@irshadnazree/just-things-ui'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { SettingsDock } from '../../shared/components/settings-dock.tsx'
 import { useIsPhone } from '../../shared/components/use-media-query.ts'
+import type { FlatLid } from '../../shared/lib/flat-lid.ts'
+import { LID } from '../../shared/lib/model.ts'
 import { art } from './art.ts'
 import type { LidGestures } from './gestures.ts'
 import { LidStage } from './lid-stage.tsx'
@@ -15,6 +17,18 @@ import { DeleteStickerDialog, EditStickerDialog } from './sticker-dialogs.tsx'
 import { shownPlacements, usePlanner } from './store.ts'
 import type { PlannerState } from './store.ts'
 import { Tray } from './tray.tsx'
+import { project } from './view.ts'
+
+/** What the 3D view needs to take over from the flat lid and give it back. */
+export interface View3dSlots {
+  /** Holds the 3D view's own controls, on the toolbar. */
+  readonly controlsSlot: Element | null
+  readonly flatLid: () => FlatLid
+  readonly isFlatHidden: boolean
+  readonly onFlatHiddenChange: (isHidden: boolean) => void
+  readonly isLeaving: boolean
+  readonly onLeft: () => void
+}
 
 interface PlannerPageProps {
   /** Sits in the settings card on wide screens. */
@@ -23,8 +37,8 @@ interface PlannerPageProps {
   addButton: ReactNode
   /** Fills the work area on phones until there are stickers. */
   emptyState: ReactNode
-  /** Takes the place of the flat lid in 3D. Its controls go in `controlsSlot`, on the toolbar. */
-  view3d: (controlsSlot: Element | null) => ReactNode
+  /** Lies over the flat lid in 3D, and until it has handed the lid back. */
+  view3d: (slots: View3dSlots) => ReactNode
 }
 
 function useArtOnLid() {
@@ -66,6 +80,23 @@ function useUndoKeys() {
   }, [])
 }
 
+function useStageSlide() {
+  const stage = useRef<HTMLDivElement>(null)
+  const lastTop = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const top = stage.current?.offsetTop ?? null
+    const moved = top === null || lastTop.current === null ? 0 : lastTop.current - top
+    lastTop.current = top
+    if (moved !== 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stage.current?.animate(
+        { transform: [`translateY(${moved}px)`, 'none'] },
+        { duration: 240, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
+      )
+    }
+  })
+  return stage
+}
+
 export function PlannerPage({ uploadArea, addButton, emptyState, view3d }: PlannerPageProps) {
   const isPhone = useIsPhone()
   const phase = usePlanner((state) => state.phase)
@@ -76,6 +107,27 @@ export function PlannerPage({ uploadArea, addButton, emptyState, view3d }: Plann
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const in3d = usePlanner((state) => state.in3d)
+  const [flatArea, setFlatArea] = useState<Element | null>(null)
+  const [has3d, setHas3d] = useState(in3d)
+  const [isFlatHidden, setIsFlatHidden] = useState(false)
+  if (in3d && !has3d) {
+    setHas3d(true)
+  }
+  const flatLid = useCallback((): FlatLid => {
+    const { view, viewport } = usePlanner.getState()
+    const { scale, x, y } = project(view, viewport)
+    const { left, top } = flatArea?.getBoundingClientRect() ?? { left: 0, top: 0 }
+    return {
+      centreX: left + x + (LID.widthCm / 2) * scale,
+      centreY: top + y + (LID.heightCm / 2) * scale,
+      pxPerCm: scale,
+    }
+  }, [flatArea])
+  const onLeft = useCallback(() => {
+    setHas3d(false)
+    setIsFlatHidden(false)
+  }, [])
+  const stageArea = useStageSlide()
   useUndoKeys()
   useArtOnLid()
 
@@ -99,17 +151,30 @@ export function PlannerPage({ uploadArea, addButton, emptyState, view3d }: Plann
     return (
       <Surface padding="none" className="workspace">
         <StageToolbar slotFor3d={setControlsSlot} />
-        {in3d ? (
-          view3d(controlsSlot)
-        ) : (
-          <>
+        <div ref={stageArea} className="stage-area">
+          <div
+            ref={setFlatArea}
+            className="stage-flat"
+            data-hidden={isFlatHidden || undefined}
+            data-behind={in3d || undefined}
+            inert={in3d}
+          >
             <LidStage onGestures={setGestures} />
             <SelectedSticker onEdit={setEditing} />
-          </>
-        )}
+          </div>
+          {has3d &&
+            view3d({
+              controlsSlot,
+              flatLid,
+              isFlatHidden,
+              onFlatHiddenChange: setIsFlatHidden,
+              isLeaving: !in3d,
+              onLeft,
+            })}
+        </div>
         <Tray
           addButton={isPhone ? addButton : null}
-          gestures={gestures}
+          gestures={in3d ? null : gestures}
           onEdit={setEditing}
           onDelete={setDeleting}
         />

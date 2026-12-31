@@ -10,6 +10,7 @@ import { SizeDialog } from './features/add-stickers/size-dialog.tsx'
 import { art, onArtReady } from './features/planner/art.ts'
 import { paintNumbers } from './features/planner/overlay.ts'
 import { PlannerPage } from './features/planner/planner-page.tsx'
+import type { View3dSlots } from './features/planner/planner-page.tsx'
 import { usePlanner } from './features/planner/store.ts'
 import { LidIn3d } from './features/view-3d/lid-in-3d.tsx'
 import { SiteHeader } from './shared/components/site-header.tsx'
@@ -23,7 +24,7 @@ function addToPlanner(stickers: ReadonlyArray<Sticker>) {
   }
 }
 
-function PlannerIn3d({ controlsSlot }: { controlsSlot: Element | null }) {
+function PlannerIn3d(slots: View3dSlots) {
   const stickers = usePlanner((state) => state.stickers)
   const placements = usePlanner((state) => state.history.present.placements)
   const showNumbers = usePlanner((state) => state.showNumbers)
@@ -33,7 +34,7 @@ function PlannerIn3d({ controlsSlot }: { controlsSlot: Element | null }) {
   )
   return (
     <LidIn3d
-      controlsSlot={controlsSlot}
+      {...slots}
       stickers={stickers}
       placements={placements}
       paintOver={showNumbers ? paintOrder : null}
@@ -51,7 +52,7 @@ export function App() {
         uploadArea={<AddStickersArea />}
         addButton={<AddStickersButton />}
         emptyState={<AddStickersEmpty />}
-        view3d={(controlsSlot) => <PlannerIn3d controlsSlot={controlsSlot} />}
+        view3d={(slots) => <PlannerIn3d {...slots} />}
       />
       <SizeDialog onAdd={addToPlanner} />
       <DropOverlay />

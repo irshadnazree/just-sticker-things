@@ -5,6 +5,7 @@ import {
   LID_ANGLE_MAX,
   STICKER_SIDE,
   cameraAt,
+  cameraFromFlat,
   turnOrbit,
   zoomOrbit,
 } from '../orbit.ts'
@@ -41,4 +42,24 @@ it('offers views the controls can reach', () => {
     expect(view.lidAngle).toBeGreaterThanOrEqual(0)
     expect(view.lidAngle).toBeLessThanOrEqual(LID_ANGLE_MAX)
   }
+})
+
+const flatScenery = {
+  ...scenery,
+  flat: { x: -30, y: -60, pxPerCm: 22 },
+  pictureHeightPx: 650,
+  fieldOfView: 32,
+}
+
+it('starts straight above the flat lid, at its size and place', () => {
+  const { position, target } = cameraFromFlat(orbit, { ...flatScenery, flatness: 1 })
+  const pxPerCm = 650 / 2 / Math.tan((16 * Math.PI) / 180) / (position.y - 1.61)
+  expect(pxPerCm).toBeCloseTo(22, 1)
+  expect(position.x).toBeCloseTo(30 / 22)
+  expect(position.z).toBeCloseTo(60 / 22, 1)
+  expect(target.x).toBeCloseTo(position.x)
+})
+
+it('ends at the normal view', () => {
+  expect(cameraFromFlat(orbit, { ...flatScenery, flatness: 0 })).toEqual(cameraAt(orbit, scenery))
 })

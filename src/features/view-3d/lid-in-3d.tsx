@@ -7,8 +7,10 @@ import {
   Slider,
 } from '@irshadnazree/just-things-ui'
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
+import type { FlatLid } from '../../shared/lib/flat-lid.ts'
 import type { LidLook } from './lid-skin.ts'
 import { followGestures } from './orbit-gestures.ts'
 import { LAPTOP_VIEWS, LID_ANGLE_MAX, STICKER_SIDE } from './orbit.ts'
@@ -31,7 +33,7 @@ async function loadScene() {
   return { createScene, laptop: await loadLaptop() }
 }
 
-function use3dScene() {
+function use3dScene(flatLid: () => FlatLid) {
   const host = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<LaptopScene | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -51,7 +53,10 @@ function use3dScene() {
         return
       }
       try {
-        const created = loaded.createScene(element, loaded.laptop, () => setProblem('lost'))
+        const created = loaded.createScene(element, loaded.laptop, {
+          flatLid,
+          onLost: () => setProblem('lost'),
+        })
         const ignoreGestures = followGestures(element, created)
         stop = () => {
           ignoreGestures()
@@ -68,7 +73,7 @@ function use3dScene() {
       stop()
       setScene(null)
     }
-  }, [attempt])
+  }, [attempt, flatLid])
 
   const retry = () => {
     setProblem(null)
@@ -77,7 +82,19 @@ function use3dScene() {
   return { host, scene, problem, retry }
 }
 
-interface LidIn3dProps extends LidLook {
+/** How the 3D view takes over from the flat lid below it, and gives it back. */
+export interface FlatHandover {
+  /** Must stay the same function, because a new one starts the 3D view again. */
+  readonly flatLid: () => FlatLid
+  readonly isFlatHidden: boolean
+  readonly onFlatHiddenChange: (isHidden: boolean) => void
+  /** The person went back to the flat lid. */
+  readonly isLeaving: boolean
+  /** Called once the flat lid shows again and the 3D view can go. */
+  readonly onLeft: () => void
+}
+
+interface LidIn3dProps extends LidLook, FlatHandover {
   /** Where the view controls are shown, or `null` while that place isn't on the page yet. */
   controlsSlot: Element | null
   /** Calls the listener whenever another sticker's picture is ready, and returns how to stop. */
@@ -176,6 +193,56 @@ function ViewControls({ scene, lidAngle, onLidAngleChange }: ViewControlsProps) 
   )
 }
 
+interface Handover extends Omit<FlatHandover, 'flatLid'> {
+  stage: RefObject<HTMLDivElement | null>
+  scene: LaptopScene | null
+  isPainted: boolean
+  hasProblem: boolean
+}
+
+function useHandover({
+  stage,
+  scene,
+  isPainted,
+  hasProblem,
+  isFlatHidden,
+  onFlatHiddenChange,
+  isLeaving,
+  onLeft,
+}: Handover) {
+  const isShown = hasProblem || (isPainted && (!isLeaving || isFlatHidden))
+
+  useEffect(() => {
+    let isStale = false
+    const afterFade = async (next: () => void) => {
+      await Promise.allSettled(stage.current?.getAnimations().map(({ finished }) => finished) ?? [])
+      if (!isStale) {
+        next()
+      }
+    }
+    if (hasProblem || !scene || !isPainted) {
+      if (isLeaving) {
+        onLeft()
+      } else if (hasProblem) {
+        onFlatHiddenChange(true)
+      }
+    } else if (isLeaving && isFlatHidden) {
+      scene.fold(() => onFlatHiddenChange(false))
+    } else if (isLeaving) {
+      void afterFade(onLeft)
+    } else if (isFlatHidden) {
+      scene.unfold()
+    } else {
+      void afterFade(() => onFlatHiddenChange(true))
+    }
+    return () => {
+      isStale = true
+    }
+  }, [stage, scene, isPainted, hasProblem, isFlatHidden, onFlatHiddenChange, isLeaving, onLeft])
+
+  return isShown
+}
+
 /** The laptop with its stickers in 3D, and the controls to look around it. */
 export function LidIn3d({
   controlsSlot,
@@ -184,9 +251,21 @@ export function LidIn3d({
   paintOver,
   artOf,
   onArtReady,
+  flatLid,
+  ...handover
 }: LidIn3dProps) {
   const [lidAngle, setLidAngle] = useState(STICKER_SIDE.lidAngle)
-  const { host, scene, problem, retry } = use3dScene()
+  const { host, scene, problem, retry } = use3dScene(flatLid)
+  const stage = useRef<HTMLDivElement>(null)
+  const [painted, setPainted] = useState<LaptopScene | null>(null)
+  const isPainted = scene !== null && painted === scene
+  const isShown = useHandover({
+    ...handover,
+    stage,
+    scene,
+    isPainted,
+    hasProblem: problem !== null,
+  })
 
   useEffect(() => {
     if (!scene) {
@@ -196,6 +275,7 @@ export function LidIn3d({
     const paint = () => {
       frame = 0
       scene.paint({ placements, stickers, paintOver, artOf })
+      requestAnimationFrame(() => requestAnimationFrame(() => setPainted(scene)))
     }
     const requestPaint = () => {
       frame ||= requestAnimationFrame(paint)
@@ -222,7 +302,12 @@ export function LidIn3d({
           />,
           controlsSlot,
         )}
-      <div className="lid-stage stage-3d">
+      <div
+        ref={stage}
+        className="stage-3d"
+        data-shown={isShown || undefined}
+        inert={handover.isLeaving}
+      >
         <div
           ref={host}
           className="stage-3d-host"
@@ -231,15 +316,18 @@ export function LidIn3d({
           tabIndex={0}
           aria-label={`Laptop in 3D with ${count} ${count === 1 ? 'sticker' : 'stickers'}. Arrow keys turn it, plus and minus zoom.`}
         />
-        {problem ? (
+        {problem && (
           <div className="stage-message" role="alert">
             <p>{PROBLEMS[problem]}</p>
             {problem !== 'no-webgl' && <Button onClick={retry}>Try again</Button>}
           </div>
-        ) : (
-          !scene && <Loader label="Opening the 3D view" variant="overlay" />
         )}
       </div>
+      {!isShown && !handover.isLeaving && (
+        <div className="stage-3d-loader">
+          <Loader label="Opening the 3D view" variant="overlay" />
+        </div>
+      )}
     </>
   )
 }

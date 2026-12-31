@@ -6,6 +6,13 @@ const MIN_DISTANCE_CM = 26
 const MAX_DISTANCE_CM = 95
 const NARROW_ASPECT = 1.4
 const LOWEST_CM = 1
+const LOWEST_TARGET_CM = 2
+const CLOSED_LID_TOP_CM = 1.61
+const SWING_ROOM = 0.32
+const STRAIGHT_DOWN = Math.PI / 2 - 0.0002
+
+const stepBack = (aspect: number) => Math.max(1, NARROW_ASPECT / aspect)
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount
 
 /** Where the person looks from. */
 export interface Orbit {
@@ -81,8 +88,8 @@ interface Scenery {
 /** Places the camera, in centimetres. The laptop stands at 0, 0, 0 with its hinge towards +z. */
 export function cameraAt(orbit: Orbit, { lidAngle, lidHeightCm, aspect }: Scenery) {
   const rise = Math.sin((lidAngle * Math.PI) / 180) * lidHeightCm
-  const target = { x: 0, y: Math.max(2, rise * 0.46), z: rise * 0.3 }
-  const distance = orbit.distanceCm * Math.max(1, NARROW_ASPECT / aspect)
+  const target = { x: 0, y: Math.max(LOWEST_TARGET_CM, rise * 0.46), z: rise * 0.3 }
+  const distance = orbit.distanceCm * stepBack(aspect)
   const ground = Math.cos(orbit.pitch) * distance
   return {
     target,
@@ -91,5 +98,44 @@ export function cameraAt(orbit: Orbit, { lidAngle, lidHeightCm, aspect }: Scener
       y: Math.max(LOWEST_CM, target.y + Math.sin(orbit.pitch) * distance),
       z: target.z + Math.cos(orbit.yaw) * ground,
     },
+  }
+}
+
+interface FlatScenery extends Scenery {
+  /** 1 looks straight down at the closed lid, exactly where the flat lid is. 0 is the normal view. */
+  flatness: number
+  /** The flat lid's middle, in pixels from the middle of the picture. */
+  flat: { x: number; y: number; pxPerCm: number }
+  pictureHeightPx: number
+  /** Degrees from the bottom of the picture to its top. */
+  fieldOfView: number
+}
+
+/** Places the camera between the flat lid and the normal view. `lidAngle` is how far the lid is open in the normal view. */
+export function cameraFromFlat(orbit: Orbit, scenery: FlatScenery) {
+  const { flatness, flat, pictureHeightPx, fieldOfView, lidAngle, aspect } = scenery
+  const halfView = Math.tan((fieldOfView * Math.PI) / 360)
+  const above = pictureHeightPx / 2 / halfView / flat.pxPerCm
+  const fullTurn = Math.PI * 2
+  const swingRoom = 1 + SWING_ROOM * 4 * flatness * (1 - flatness)
+  const { position, target } = cameraAt(
+    {
+      yaw: mix(orbit.yaw, Math.round(orbit.yaw / fullTurn) * fullTurn, flatness),
+      pitch: mix(orbit.pitch, STRAIGHT_DOWN, flatness),
+      distanceCm:
+        swingRoom *
+        mix(
+          orbit.distanceCm,
+          (above + CLOSED_LID_TOP_CM - LOWEST_TARGET_CM) / stepBack(aspect),
+          flatness,
+        ),
+    },
+    { ...scenery, lidAngle: mix(lidAngle, 0, flatness) },
+  )
+  const x = (-flat.x / flat.pxPerCm) * flatness
+  const z = (-flat.y / flat.pxPerCm) * flatness
+  return {
+    target: { ...target, x: target.x + x, z: target.z + z },
+    position: { ...position, x: position.x + x, z: position.z + z },
   }
 }
