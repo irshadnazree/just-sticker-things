@@ -12,6 +12,7 @@ export default defineConfig({
         rollupOptions: {
           input: {
             main: resolve(import.meta.dirname, 'index.html'),
+            send: resolve(import.meta.dirname, 'send.html'),
             notFound: resolve(import.meta.dirname, '404.html'),
           },
         },

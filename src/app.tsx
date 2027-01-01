@@ -7,6 +7,9 @@ import {
   DropOverlay,
 } from './features/add-stickers/intake.tsx'
 import { SizeDialog } from './features/add-stickers/size-dialog.tsx'
+import { useAddStickers } from './features/add-stickers/store.ts'
+import { PhoneLinkButton } from './features/phone-link/phone-link-button.tsx'
+import { PhoneLinkReceiver } from './features/phone-link/phone-link-receiver.tsx'
 import { art, onArtReady } from './features/planner/art.ts'
 import { paintNumbers } from './features/planner/overlay.ts'
 import { PlannerPage } from './features/planner/planner-page.tsx'
@@ -23,6 +26,10 @@ function addToPlanner(stickers: ReadonlyArray<Sticker>) {
   if ('storage' in navigator) {
     void navigator.storage.persist()
   }
+}
+
+function addFromPhone(photo: File) {
+  void useAddStickers.getState().addFiles([photo])
 }
 
 function PlannerIn3d(slots: View3dSlots) {
@@ -53,12 +60,18 @@ export function App() {
     <div className="app">
       <SiteHeader />
       <PlannerPage
-        uploadArea={<AddStickersArea />}
+        uploadArea={
+          <>
+            <AddStickersArea />
+            <PhoneLinkButton />
+          </>
+        }
         addButton={<AddStickersButton />}
         emptyState={<AddStickersEmpty />}
         view3d={(slots) => <PlannerIn3d {...slots} />}
       />
       <SizeDialog onAdd={addToPlanner} />
+      <PhoneLinkReceiver onPhoto={addFromPhone} />
       <DropOverlay />
     </div>
   )

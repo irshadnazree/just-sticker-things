@@ -10,8 +10,8 @@ Plan where your stickers go on a laptop lid before sticking them. Terms are in [
 
 ## Product decisions
 
-- Local first: photos and cutouts never leave the browser. No accounts, no sync.
-- Stickers come from the person's camera (through the phone's own camera or file picker) or an upload. None are bundled.
+- Local first: photos and cutouts are only stored in the browser. No accounts, no sync. The one exception to staying on the device is the phone link, which passes encrypted photos from a phone to an open tab and keeps nothing.
+- Stickers come from the person's camera (through the phone's own camera or file picker), an upload, or a phone linked to the desktop tab by QR code. None are bundled.
 - One photo may hold several stickers; each becomes its own cutout.
 - Real size: mark two points on a ruler in the photo and type the distance, or type a sticker's width. Height follows the cutout's shape.
 - Cleanup is automatic, followed by a review step with erase and restore brushes. A sticker's own white border is kept.

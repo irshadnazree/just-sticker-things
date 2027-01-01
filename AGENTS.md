@@ -14,12 +14,16 @@ Dependencies go one way: `features` may import `engine` and `shared`, `engine` m
 
 - UI comes from `@irshadnazree/just-things-ui`; app CSS only arranges the page. The palette is `avocado` (green).
 - Installing the kit needs `NODE_AUTH_TOKEN` with `read:packages`.
-- `404.html` and `index.html` share `src/main.tsx`, which picks the view from the path.
+- `404.html`, `index.html` and `send.html` share `src/main.tsx`, which picks the view from the path.
 - Stickers and the layout live in IndexedDB, read and checked in `src/shared/lib/schema.ts`. Data from a newer `SCHEMA_VERSION` opens as an error and is never written over.
 - In the app, `three` is only imported from `src/features/view-3d/scene.ts` and what it imports, and that file is loaded with `import()`. Keep it out of the main bundle.
 - The 3D laptop is a `.glb` file in the R2 bucket `just-sticker-things-models`. `worker/index.ts` serves it at `/models/`, and the dev server reads the same bucket, so `bun run dev` needs a `cf` login.
 - `tools/laptop-model/` makes that file and isn't shipped. After changing it: open `/tools/laptop-model/index.html` on the dev server to download the `.glb`, run `gzip -9n` on it, upload it with `cf r2 objects put <name>.glb.gz --bucket-name just-sticker-things-models --file <file>`, then set `MODEL_URL` in `src/features/view-3d/laptop.ts`. The name holds a hash because browsers keep the file for a year; leave old files for the version that is live.
 - The lid shows Apple's logo, drawn by `fillLogo` in `src/shared/lib/paint-lid.ts`.
+- A phone sends photos to an open planner tab through the `PhoneLink` Durable Object (`worker/phone-link.ts`), at `/link/<id>`. The tab listens on a WebSocket. The phone uses one POST per photo, because iOS can suspend the page while the camera is open.
+- Photos are encrypted on the phone. The key is only in the link's `#` fragment, so never send it to the Worker or log it. The relay stores nothing: with no tab listening, sending fails and the phone offers a retry.
+- `src/shared/lib/phone-relay.ts` is shared with the Worker, so keep browser-only code out of it.
+- Trying the phone link on a real phone needs a deployed HTTPS address, because browsers only allow encryption there or on `localhost`.
 - Unit tests run in Vitest without a browser (`bun run test`). Canvas and pointer behaviour is checked in a real browser.
 
 ## Deploy

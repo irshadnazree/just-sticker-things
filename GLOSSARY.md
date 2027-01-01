@@ -39,3 +39,7 @@ _Avoid_: area, zone
 **Group**:
 Stickers that should sit together, named by the person.
 _Avoid_: character, set
+
+**Phone link**:
+The private link, also shown as a QR code, that lets a phone send photos to one open browser tab.
+_Avoid_: session, room, pairing
