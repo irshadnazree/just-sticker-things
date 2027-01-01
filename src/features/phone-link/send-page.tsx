@@ -21,6 +21,7 @@ const PROBLEMS = {
   'no-computer':
     "Your computer isn't connected. Open the planner there, check its phone link, then try again.",
   'no-answer': "Your computer didn't answer. Try again.",
+  'too-many': 'Too many photos at once. Wait a minute, then try again.',
   'no-connection': "Couldn't send. Check your connection and try again.",
 } as const
 

@@ -1,4 +1,4 @@
-import { relayPath } from '../../shared/lib/phone-relay.ts'
+import { linkIdFor, randomHex, relayPath } from '../../shared/lib/phone-relay.ts'
 
 /** Ties one phone page to one browser tab. Anyone holding it can send photos to that tab. */
 export interface PhoneLink {
@@ -8,15 +8,19 @@ export interface PhoneLink {
   readonly key: string
 }
 
-const SECRET_BYTES = 16
+/** The computer's side of a link. */
+export interface ReceiverLink extends PhoneLink {
+  /** Proves to the relay that this tab made the link. Never part of the link itself. */
+  readonly receiverSecret: string
+}
+
 const FRAGMENT = /^#?([0-9a-f]{32})\.([0-9a-f]{32})$/
+const STORED = /^([0-9a-f]{32})\.([0-9a-f]{32})\.([0-9a-f]{32})$/
 
-const randomHex = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('')
-
-export const createLink = (): PhoneLink => ({ id: randomHex(), key: randomHex() })
+export async function createLink(): Promise<ReceiverLink> {
+  const receiverSecret = randomHex()
+  return { id: await linkIdFor(receiverSecret), key: randomHex(), receiverSecret }
+}
 
 export const toFragment = ({ id, key }: PhoneLink) => `#${id}.${key}`
 
@@ -24,6 +28,15 @@ export const toFragment = ({ id, key }: PhoneLink) => `#${id}.${key}`
 export function parseFragment(text: string): PhoneLink | null {
   const [, id, key] = FRAGMENT.exec(text) ?? []
   return id && key ? { id, key } : null
+}
+
+export const toStored = ({ id, key, receiverSecret }: ReceiverLink) =>
+  `${id}.${key}.${receiverSecret}`
+
+/** Returns `null` when the text isn't a stored link. */
+export function parseStored(text: string): ReceiverLink | null {
+  const [, id, key, receiverSecret] = STORED.exec(text) ?? []
+  return id && key && receiverSecret ? { id, key, receiverSecret } : null
 }
 
 /** The page to open on the phone. */

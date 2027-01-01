@@ -1,6 +1,6 @@
 import { PING, REPLACED_CODE, readDelivery } from '../../shared/lib/phone-relay.ts'
 import { relayUrl } from './link.ts'
-import type { PhoneLink } from './link.ts'
+import type { ReceiverLink } from './link.ts'
 import { openPhoto } from './sealed-photo.ts'
 
 const PING_EVERY_MS = 30_000
@@ -15,7 +15,7 @@ interface Listener {
 }
 
 /** Receives photos sent over the link, reconnecting when the connection drops. Returns how to stop. */
-export function listenForPhotos(link: PhoneLink, listener: Listener): () => void {
+export function listenForPhotos(link: ReceiverLink, listener: Listener): () => void {
   let socket: WebSocket | null = null
   let retryMs = FIRST_RETRY_MS
   let retry: ReturnType<typeof setTimeout> | undefined
@@ -32,7 +32,7 @@ export function listenForPhotos(link: PhoneLink, listener: Listener): () => void
 
   const connect = () => {
     clearTimeout(retry)
-    const current = new WebSocket(relayUrl(link).replace(/^http/, 'ws'))
+    const current = new WebSocket(relayUrl(link).replace(/^http/, 'ws'), link.receiverSecret)
     current.binaryType = 'arraybuffer'
     socket = current
     isAwaitingPong = false

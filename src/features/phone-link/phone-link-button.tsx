@@ -5,7 +5,7 @@ import { usePhoneLink } from './store.ts'
 export function PhoneLinkButton() {
   const isOn = usePhoneLink((state) => state.link !== null)
   return (
-    <Button onClick={usePhoneLink.getState().openDialog}>
+    <Button onClick={() => void usePhoneLink.getState().openDialog()}>
       {isOn ? 'Show phone link' : 'Add from your phone'}
     </Button>
   )

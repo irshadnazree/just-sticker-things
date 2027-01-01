@@ -22,6 +22,9 @@ Dependencies go one way: `features` may import `engine` and `shared`, `engine` m
 - The lid shows Apple's logo, drawn by `fillLogo` in `src/shared/lib/paint-lid.ts`.
 - A phone sends photos to an open planner tab through the `PhoneLink` Durable Object (`worker/phone-link.ts`), at `/link/<id>`. The tab listens on a WebSocket. The phone uses one POST per photo, because iOS can suspend the page while the camera is open.
 - Photos are encrypted on the phone. The key is only in the link's `#` fragment, so never send it to the Worker or log it. The relay stores nothing: with no tab listening, sending fails and the phone offers a retry.
+- The link ID is a hash of a receiver secret that stays in the tab. `worker/relay.ts` checks it before a computer may listen, so someone with the link can only send. Never put the secret in the link.
+- `worker/relay.ts` reads uploads itself, because a Durable Object is charged for the time it waits.
+- To protect the free plan's daily limits, `/link/` allows about 30 photos and 20 connections a minute per visitor (`PHOTO_LIMIT`, `CONNECT_LIMIT`). Over the photo limit, the phone waits and sends again by itself.
 - `src/shared/lib/phone-relay.ts` is shared with the Worker, so keep browser-only code out of it.
 - Trying the phone link on a real phone needs a deployed HTTPS address, because browsers only allow encryption there or on `localhost`.
 - Unit tests run in Vitest without a browser (`bun run test`). Canvas and pointer behaviour is checked in a real browser.
